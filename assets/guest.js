@@ -1,0 +1,415 @@
+import {
+  CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
+} from './core.js';
+
+const TITLES = { photos: 'תמונות לזוג', magnet: 'מגנט למזכרת', songs: 'בקשת שיר' };
+const VIEWS = ['home', 'photos', 'magnet', 'songs'];
+let stopPoll = null;
+
+demoBar('מסך ה-DJ: <a href="dj.html#demo">dj.html#demo</a> · מסך הצלם: <a href="photo.html#demo">photo.html#demo</a>');
+$('#couple').textContent = CONFIG.COUPLE;
+$('#when').textContent = CONFIG.DATE + ' · ' + CONFIG.VENUE;
+$$('.topbar .names').forEach(el => { el.textContent = CONFIG.COUPLE; });
+
+// ---- navigation ---------------------------------------------------------------
+
+function show() {
+  let view = location.hash.replace('#', '');
+  if (!VIEWS.includes(view)) view = 'home';
+  VIEWS.forEach(v => $('#v-' + v).classList.toggle('hidden', v !== view));
+  document.body.dataset.view = view;
+  $('#topTitle').textContent = TITLES[view] || '';
+  if (stopPoll) { stopPoll(); stopPoll = null; }
+  if (view === 'songs') stopPoll = every(20000, loadSongs);
+  if (view === 'magnet') { stopPoll = every(20000, loadMagnets); store.set('readyAck', Date.now()); $('#magBadge').classList.add('hidden'); }
+  if (view === 'photos') renderMine();
+  if (view === 'home') { renderWho(); stopPoll = every(45000, homeStatus); }
+  window.scrollTo(0, 0);
+}
+addEventListener('hashchange', show);
+
+function $$(s) { return [...document.querySelectorAll(s)]; }
+
+const gift = $('#giftTile');
+if (/^https:\/\//.test(CONFIG.PAY_URL)) gift.href = CONFIG.PAY_URL;
+else { gift.removeAttribute('href'); gift.classList.add('soon'); $('#giftSub').textContent = 'בקרוב'; }
+
+function renderWho() {
+  const g = guest();
+  $('#who').innerHTML = g ? 'נכנסת בתור <b>' + esc(g.name) + '</b> · <button type="button" class="linkish" id="whoChange">לא את/ה?</button>' : '';
+  const b = $('#whoChange');
+  if (b) b.addEventListener('click', () => { forgetGuest(); renderWho(); openReg(); });
+}
+
+// ---- registration -------------------------------------------------------------
+
+let regThen = null;
+function openReg(then) {
+  regThen = then || null;
+  const g = guest();
+  $('#regName').value = g ? g.name : '';
+  $('#reg').classList.remove('hidden');
+  setTimeout(() => $('#regName').focus(), 60);
+}
+function closeReg() { $('#reg').classList.add('hidden'); }
+// Returns true if the guest is known. If not, asks first; the guest then taps again.
+function needGuest(then) {
+  if (guest()) return true;
+  openReg(then);
+  return false;
+}
+$('#regCancel').addEventListener('click', closeReg);
+$('#reg').addEventListener('click', e => { if (e.target.id === 'reg') closeReg(); });
+$('#regForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('#regName').value.trim();
+  const phone = $('#regPhone').value.trim();
+  if (name.length < 2) { toast('נא לכתוב שם', 'err'); return; }
+  const btn = $('#regGo');
+  btn.disabled = true;
+  try {
+    const r = await api('register', { name, phone });
+    store.set('guest', { guestId: r.guestId, token: r.token, name: r.name });
+    closeReg();
+    toast('שלום ' + r.name + '!', 'ok');
+    renderWho();
+    if (regThen) { const f = regThen; regThen = null; f(); }
+  } catch (err) {
+    toast(err.message, 'err');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+function handleErr(err) {
+  if (err.code === 'auth') { toast('צריך להירשם שוב', 'err'); openReg(); return; }
+  toast(err.message || 'משהו השתבש, נסו שוב', 'err');
+}
+
+// ---- photos for the couple ------------------------------------------------------
+
+const queue = [];
+let active = 0;
+const PARALLEL = 2;
+let seq = 0;
+
+$('#pickPhotosBtn').addEventListener('click', () => {
+  if (!needGuest(() => toast('עכשיו אפשר לבחור תמונות'))) return;
+  $('#pickPhotos').click();
+});
+$('#pickPhotos').addEventListener('change', e => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  files.forEach(file => queue.push({ file, id: 'q' + (++seq), state: 'wait', p: 0 }));
+  renderQueue();
+  pump();
+});
+
+function pump() {
+  while (active < PARALLEL) {
+    const it = queue.find(x => x.state === 'wait');
+    if (!it) break;
+    active++;
+    run(it).finally(() => { active--; pump(); });
+  }
+  renderSummary();
+}
+
+async function run(it) {
+  it.state = 'up'; it.p = 0; it.err = '';
+  renderItem(it);
+  try {
+    if (it.thumb === undefined) { it.thumb = await thumbOf(it.file, 260, 0.7); renderItem(it); }
+    await upload(it.file, 'couple', { onProgress: p => { it.p = p; renderProgress(it); } });
+    it.state = 'done';
+    addMine(it.thumb && it.thumb.url);
+  } catch (err) {
+    it.state = 'err';
+    it.err = err.message || 'לא נשלחה';
+    if (err.code === 'auth') { queue.forEach(x => { if (x.state === 'wait') x.state = 'err'; }); handleErr(err); }
+  }
+  renderItem(it);
+  renderSummary();
+}
+
+const STATE_TEXT = { wait: 'ממתינה', up: 'נשלחת…', done: 'נשלחה ✓', err: 'לא נשלחה' };
+
+function itemHtml(it) {
+  const img = it.thumb ? '<img class="thumb" alt="" src="' + it.thumb.url + '">' : '<span class="thumb"><svg><use href="#i-photo"/></svg></span>';
+  const extra = it.state === 'err'
+    ? '<span class="small muted">' + esc(it.err) + '</span><button type="button" class="btn small" data-retry="' + it.id + '">לנסות שוב</button>'
+    : '<div class="bar"><i style="width:' + Math.round((it.state === 'done' ? 1 : it.p) * 100) + '%"></i></div>';
+  return '<li class="item ' + it.state + '" id="' + it.id + '">' + img + '<div class="mid"><span class="name">' + esc(it.file.name || 'תמונה') +
+    '</span><span class="state">' + STATE_TEXT[it.state] + '</span>' + extra + '</div></li>';
+}
+function renderQueue() { $('#upList').innerHTML = queue.slice().reverse().map(itemHtml).join(''); }
+function renderItem(it) {
+  const el = document.getElementById(it.id);
+  if (el) el.outerHTML = itemHtml(it); else renderQueue();
+}
+function renderProgress(it) {
+  const bar = document.querySelector('#' + it.id + ' .bar > i');
+  if (bar) bar.style.width = Math.round(it.p * 100) + '%';
+}
+function renderSummary() {
+  const done = queue.filter(x => x.state === 'done').length;
+  const left = queue.filter(x => x.state === 'wait' || x.state === 'up').length;
+  const el = $('#upSummary');
+  el.classList.toggle('hidden', !queue.length);
+  el.textContent = left ? 'נשלחו ' + done + ' מתוך ' + queue.length + '. השאירו את הדף פתוח.' : 'נשלחו ' + done + ' תמונות. תודה!';
+}
+$('#upList').addEventListener('click', e => {
+  const id = e.target.getAttribute('data-retry');
+  if (!id) return;
+  const it = queue.find(x => x.id === id);
+  if (!guest()) { openReg(); return; }
+  if (it) { it.state = 'wait'; renderItem(it); pump(); }
+});
+addEventListener('beforeunload', e => {
+  if (queue.some(x => x.state === 'wait' || x.state === 'up')) { e.preventDefault(); e.returnValue = ''; }
+});
+
+function addMine(url) {
+  const list = store.get('mine', []);
+  list.unshift({ t: url || '', at: Date.now() });
+  let keep = list.slice(0, 120);
+  while (keep.length && !store.set('mine', keep)) keep = keep.slice(0, Math.floor(keep.length * 0.8));
+  if (document.body.dataset.view === 'photos') renderMine();
+}
+function renderMine() {
+  const list = store.get('mine', []);
+  $('#myGrid').innerHTML = list.length
+    ? list.map(x => (x.t ? '<img alt="" loading="lazy" src="' + x.t + '">' : '<span class="ph">תמונה</span>')).join('')
+    : '<p class="empty" style="grid-column:1/-1">עוד לא שלחת תמונות.</p>';
+}
+
+// ---- magnet ---------------------------------------------------------------------
+
+let magFile = null;
+let magBusy = false;
+
+$('#pickMagBtn').addEventListener('click', () => {
+  if (!needGuest(() => toast('עכשיו אפשר לבחור תמונה'))) return;
+  $('#pickMag').click();
+});
+$('#pickMag').addEventListener('change', async e => {
+  magFile = e.target.files[0] || null;
+  e.target.value = '';
+  if (!magFile) return;
+  const pv = await thumbOf(magFile, 1000, 0.85);
+  $('#magImg').src = pv ? pv.url : '';
+  $('#magImg').alt = pv ? 'התמונה שנבחרה' : (magFile.name || 'התמונה שנבחרה');
+  $('#magPreview').classList.remove('hidden');
+  $('#magBar').classList.add('hidden');
+  $('#pickMagBtn').classList.add('hidden');
+  $('#magPreview').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+$('#magCancel').addEventListener('click', resetMag);
+function resetMag() {
+  if (magBusy) return;
+  magFile = null;
+  $('#magPreview').classList.add('hidden');
+  $('#pickMagBtn').classList.remove('hidden');
+}
+$('#magSend').addEventListener('click', async () => {
+  if (!magFile || magBusy) return;
+  if (!needGuest()) return;
+  magBusy = true;
+  const btn = $('#magSend');
+  btn.disabled = true; btn.textContent = 'שולח…';
+  $('#magCancel').disabled = true;
+  $('#magBar').classList.remove('hidden');
+  try {
+    const th = await thumbOf(magFile, 320, 0.72);
+    const r = await upload(magFile, 'magnet', { thumb: th && th.url, onProgress: p => { $('#magBar > i').style.width = Math.round(p * 100) + '%'; } });
+    const thumbs = store.get('magThumbs', {});
+    if (th) thumbs[r.id] = th.url;
+    store.set('magThumbs', thumbs);
+    store.set('magActive', true);
+    toast('התמונה בתור להדפסה!', 'ok');
+    magBusy = false;
+    resetMag();
+    loadMagnets();
+  } catch (err) {
+    handleErr(err);
+  } finally {
+    magBusy = false;
+    btn.disabled = false; btn.textContent = 'שליחה להדפסה';
+    $('#magCancel').disabled = false;
+  }
+});
+
+function magHtml(m, thumbs) {
+  const img = thumbs[m.id] ? '<img class="thumb" alt="" src="' + thumbs[m.id] + '">' : '<span class="thumb"><svg><use href="#i-magnet"/></svg></span>';
+  let text;
+  if (m.s === 'printed') text = '<b>מוכן! אפשר לאסוף בעמדת המגנטים</b><span class="chip ready">הודפס</span>';
+  else if (m.pos === 1) text = '<b>הבא בתור להדפסה</b><span class="chip pending">בתור</span>';
+  else text = '<b>בתור · מקום ' + m.pos + '</b><span class="chip pending">ממתין</span>';
+  return '<li class="mag' + (m.s === 'printed' ? ' ready' : '') + '">' + img + '<div class="mid">' + text + '</div></li>';
+}
+
+async function loadMagnets() {
+  if (!guest()) { $('#magList').innerHTML = '<li class="empty">עוד לא שלחת תמונה.</li>'; return; }
+  let r;
+  try { r = await api('myStatus', creds(), { retries: 0 }); } catch (err) { if (err.code === 'auth') handleErr(err); return; }
+  const thumbs = store.get('magThumbs', {});
+  const list = r.magnets.slice().reverse();
+  $('#magList').innerHTML = list.length ? list.map(m => magHtml(m, thumbs)).join('') : '<li class="empty">עוד לא שלחת תמונה.</li>';
+  notifyReady(r.magnets);
+  store.set('magActive', r.magnets.some(m => m.s === 'waiting'));
+}
+
+function notifyReady(mags) {
+  const seen = store.get('readySeen', []);
+  const fresh = mags.filter(m => m.s === 'printed' && !seen.includes(m.id));
+  if (!fresh.length) return false;
+  store.set('readySeen', seen.concat(fresh.map(m => m.id)));
+  toast('המגנט שלך מוכן! אפשר לאסוף בעמדת המגנטים', 'ok');
+  try { navigator.vibrate && navigator.vibrate([120, 80, 120]); } catch { /* */ }
+  return true;
+}
+
+async function homeStatus() {
+  if (!guest() || !store.get('magActive')) return;
+  const r = await api('myStatus', creds(), { retries: 0 });
+  if (notifyReady(r.magnets)) $('#magBadge').classList.remove('hidden');
+  store.set('magActive', r.magnets.some(m => m.s === 'waiting'));
+}
+
+// ---- songs ----------------------------------------------------------------------
+
+let songs = [];
+let songsOpen = true;
+let maxOpen = 3;
+const ORDER = { approved: 0, pending: 0, rejected: 1 };
+const ST_TEXT = { approved: 'ה-DJ אישר ✓', rejected: 'לא הפעם', pending: '' };
+
+async function loadSongs() {
+  try {
+    const r = await api('songs', {}, { retries: 0 });
+    songs = r.songs; songsOpen = r.open; maxOpen = r.max || 3;
+  } catch (err) {
+    if (!songs.length) $('#songList').innerHTML = '<li class="empty">' + esc(err.message) + '</li>';
+    return;
+  }
+  renderSongs();
+}
+
+const meId = () => (guest() || {}).guestId;
+
+function songHtml(s, me) {
+  const on = s.vs.includes(me);
+  const art = s.art ? '<img class="thumb" alt="" loading="lazy" src="' + esc(s.art) + '">' : '<span class="thumb"><svg><use href="#i-note"/></svg></span>';
+  const em = ST_TEXT[s.s] ? '<em>' + ST_TEXT[s.s] + '</em>' : '';
+  return '<li class="song st-' + s.s + '">' + art + '<div class="meta"><b>' + esc(s.t) + '</b>' + (s.a ? '<span>' + esc(s.a) + '</span>' : '') + em + '</div>' +
+    '<button type="button" class="vote' + (on ? ' on' : '') + '" data-vote="' + esc(s.id) + '" aria-pressed="' + on + '"' + (s.s === 'rejected' ? ' disabled' : '') +
+    ' aria-label="תנו +1 לשיר ' + esc(s.t) + '">+1 <span>' + s.vs.length + '</span></button></li>';
+}
+
+function renderSongs() {
+  const me = meId();
+  const list = songs.slice().sort((a, b) => ORDER[a.s] - ORDER[b.s] || b.vs.length - a.vs.length || (a.at < b.at ? -1 : 1));
+  $('#songList').innerHTML = list.length ? list.map(s => songHtml(s, me)).join('') : '<li class="empty">עוד אין בקשות. תהיו הראשונים!</li>';
+  $('#songsClosed').classList.toggle('hidden', songsOpen);
+  const mine = me ? songs.filter(s => s.g === me && s.s === 'pending').length : 0;
+  const left = Math.max(0, maxOpen - mine);
+  $('#songLeft').textContent = me ? (left ? 'אפשר לבקש עוד ' + left + ' ' + (left === 1 ? 'שיר' : 'שירים') + ' כרגע.' : 'כל הבקשות שלך מחכות ל-DJ. אפשר לתת +1 לשירים אחרים.') : '';
+}
+
+async function toggleVote(id) {
+  if (!needGuest()) return;
+  const s = songs.find(x => x.id === id);
+  if (!s) return;
+  const me = meId();
+  const on = !s.vs.includes(me);
+  s.vs = on ? s.vs.concat(me) : s.vs.filter(x => x !== me);
+  renderSongs(); renderResultsVotes();
+  try {
+    await api('vote', { ...creds(), songId: id, on });
+  } catch (err) {
+    s.vs = on ? s.vs.filter(x => x !== me) : s.vs.concat(me);
+    renderSongs(); renderResultsVotes();
+    handleErr(err);
+  }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-vote]');
+  if (b && !b.disabled) toggleVote(b.getAttribute('data-vote'));
+});
+
+function matchLocal(q) {
+  const nq = normText(q);
+  const words = nq.split(' ').filter(w => w.length > 1);
+  if (!words.length) return [];
+  return songs.filter(s => {
+    const hay = normText(s.t + ' ' + s.a);
+    const title = normText(s.t);
+    return words.every(w => hay.includes(w)) || (title.length > 2 && nq.includes(title));
+  }).slice(0, 4);
+}
+
+let results = null;
+
+$('#songForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = $('#songQ').value.trim();
+  if (q.length < 2) { toast('כתבו שם של שיר או זמר', 'err'); return; }
+  if (!needGuest(() => $('#songGo').click())) return;
+  if (!songsOpen) { toast('ה-DJ סגר את הבקשות לעכשיו', 'err'); return; }
+  $('#songQ').blur();
+  results = { q, local: matchLocal(q), found: null, failed: false };
+  renderResults();
+  try { results.found = await itunes(q, 6); } catch { results.failed = true; results.found = []; }
+  if (results && results.q === q) renderResults();
+});
+
+function renderResults() {
+  const box = $('#songResults');
+  if (!results) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+  const me = meId();
+  const { q, local, found, failed } = results;
+  let h = '';
+  if (local.length) {
+    h += '<div class="res"><h4>אולי כבר ביקשו את זה?</h4><ul class="rows">' + local.map(s => songHtml(s, me)).join('') + '</ul></div>';
+  }
+  h += '<div class="res"><h4>' + (found === null ? 'מחפש…' : found.length ? 'בחרו את השיר' : failed ? 'החיפוש לא זמין כרגע' : 'לא מצאנו שירים כאלה') + '</h4>';
+  if (found && found.length) {
+    h += '<ul class="rows">' + found.map((r, i) => {
+      const art = r.art ? '<img class="thumb" alt="" src="' + esc(r.art) + '">' : '<span class="thumb"><svg><use href="#i-note"/></svg></span>';
+      return '<li><button type="button" class="song pickrow" data-pick="' + i + '">' + art + '<span class="meta"><b>' + esc(r.t) + '</b><span>' + esc(r.a) + '</span></span><span class="btn small primary">לבקש</span></button></li>';
+    }).join('') + '</ul>';
+  }
+  h += '</div><div class="res btnrow"><button type="button" class="btn" data-free="1">לשלוח כמו שכתבתי: ״' + esc(q) + '״</button>' +
+    '<button type="button" class="btn" data-close="1">סגירה</button></div>';
+  box.innerHTML = h;
+  box.classList.remove('hidden');
+}
+function renderResultsVotes() { if (results && results.local.length) renderResults(); }
+
+$('#songResults').addEventListener('click', async e => {
+  const pick = e.target.closest('[data-pick]');
+  if (e.target.closest('[data-close]')) { results = null; renderResults(); return; }
+  if (e.target.closest('[data-free]')) { requestSong({ t: results.q, a: '', id: '', art: '' }); return; }
+  if (pick) requestSong(results.found[Number(pick.getAttribute('data-pick'))]);
+});
+
+let requesting = false;
+async function requestSong(r) {
+  if (!r || requesting) return;
+  requesting = true;
+  try {
+    const out = await api('addSong', { ...creds(), title: r.t, artist: r.a, itunesId: r.id, art: r.art });
+    if (out.existed) toast(out.status === 'rejected' ? 'השיר הזה כבר ברשימה, וה-DJ החליט לא לנגן אותו' : 'השיר כבר ברשימה. הוספנו לו את ה-+1 שלך', 'ok');
+    else toast('הבקשה נשלחה ל-DJ!', 'ok');
+    results = null; renderResults();
+    $('#songQ').value = '';
+    await loadSongs();
+  } catch (err) {
+    handleErr(err);
+  } finally {
+    requesting = false;
+  }
+}
+
+// ---- start ----------------------------------------------------------------------
+show();

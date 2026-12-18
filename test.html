@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>דף בדיקות · נועם ומוריאל</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#21452f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  header.top { background: var(--band); color: var(--band-ink); padding: 16px; }
+  header.top h1 { font-size: 24px; font-weight: 800; max-width: 760px; margin: 0 auto; }
+  header.top p { max-width: 760px; margin: 4px auto 0; opacity: .85; font-size: 15px; }
+  main { max-width: 760px; margin: 16px auto 80px; padding: 0 16px; }
+  section.card + section.card { margin-top: 16px; }
+  section h2 { font-size: 20px; margin-bottom: 6px; }
+  .res { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+  .res li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--soft); }
+  .res li .v { font-weight: 800; font-variant-numeric: tabular-nums; text-align: end; }
+  .res li .s { font-weight: 800; text-align: center; }
+  .res li.ok .s { color: var(--ok); }
+  .res li.bad { background: var(--no-bg); }
+  .res li.bad .s { color: var(--no); }
+  .res li.warn .s { color: var(--gold); }
+  .res li small { display: block; color: var(--muted); }
+  .btnrow { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  .btnrow > * { flex: 1 1 200px; }
+  select { min-height: 48px; }
+  textarea { min-height: 180px; font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; direction: rtl; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>דף בדיקות</h1>
+  <p>מריצים כאן לפני האירוע ובאולם. הבדיקות נרשמות כאורח "בדיקה" ומעלות קבצים לתיקיית "בדיקות" בלבד.</p>
+</header>
+<main>
+  <section class="card">
+    <h2>בדיקה מהירה</h2>
+    <p class="muted">חיבור לשרת, רשימת השירים, חיפוש ב-iTunes והעלאה של קובץ בדיקה בגודל 3MB. כדאי להריץ בכל מקום באולם ובכל חברת סלולר.</p>
+    <label class="field"><span>איפה בודקים?</span><input type="text" id="where" placeholder="למשל: שולחנות, סלולר פרטנר" maxlength="60"></label>
+    <button type="button" class="btn primary block big" id="runQuick">הרצת הבדיקה</button>
+    <ul class="res" id="quickRes"></ul>
+  </section>
+
+  <section class="card">
+    <h2>פורמט ואיכות של תמונה</h2>
+    <p class="muted">בוחרים תמונה מהגלריה ובודקים מה הטלפון שולח: סוג הקובץ, גודל, מידות ותאריך הצילום. אחר כך היא עולה לתיקיית הבדיקות, ובודקים שהגיעה שלמה.</p>
+    <div class="btnrow">
+      <button type="button" class="btn" id="pickJpeg">כמו מגנט (JPEG)</button>
+      <button type="button" class="btn" id="pickAny">כמו תמונות לזוג (מקורי)</button>
+    </div>
+    <input type="file" id="fileJpeg" accept="image/jpeg" class="sr" tabindex="-1" aria-hidden="true">
+    <input type="file" id="fileAny" accept="image/*" class="sr" tabindex="-1" aria-hidden="true">
+    <ul class="res" id="fmtRes"></ul>
+  </section>
+
+  <section class="card">
+    <h2>עומס</h2>
+    <p class="muted">שולח הרבה בקשות בבת אחת, כמו אורחים רבים שפותחים את הדף יחד, ואחר כך כמה העלאות במקביל (קבצי בדיקה של 1MB).</p>
+    <div class="btnrow">
+      <label class="field"><span>בקשות במקביל</span><select id="nReq"><option>10</option><option selected>30</option><option>60</option></select></label>
+      <label class="field"><span>העלאות במקביל</span><select id="nUp"><option>0</option><option selected>5</option><option>10</option></select></label>
+    </div>
+    <button type="button" class="btn primary block" id="runLoad">הרצת בדיקת עומס</button>
+    <ul class="res" id="loadRes"></ul>
+  </section>
+
+  <section class="card" id="statsBox">
+    <h2>מה יש בטבלה</h2>
+    <ul class="res" id="statsRes"><li><span></span><span class="muted">צריך את הקישור המלא מגיליון "קישורים".</span><span></span></li></ul>
+  </section>
+
+  <section class="card">
+    <h2>סיכום להעתקה</h2>
+    <p class="muted">מעתיקים ושולחים לנועם או ל-Claude.</p>
+    <textarea id="report" readonly></textarea>
+    <div class="btnrow"><button type="button" class="btn" id="copy">העתקה</button></div>
+  </section>
+</main>
+<script type="module" src="assets/test.js"></script>
+</body>
+</html>

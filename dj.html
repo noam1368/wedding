@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מסך ה-DJ · נועם ומוריאל</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#21452f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  header.top { position: sticky; top: 0; z-index: 10; background: var(--band); color: var(--band-ink); padding: 12px 16px; }
+  header.top .in { max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+  header.top h1 { font-size: 22px; font-weight: 800; }
+  header.top .count { font-size: 16px; opacity: .9; }
+  header.top .sp { flex: 1; }
+  .openbtn { min-height: 44px; padding: 6px 16px; border-radius: 999px; font-weight: 800; border: 0; cursor: pointer; background: var(--ok); color: #fff; }
+  .openbtn.closed { background: var(--no); }
+  .tools { max-width: 1240px; margin: 14px auto 0; padding: 0 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .seg { display: inline-flex; background: var(--card); border: 1.5px solid var(--line); border-radius: 999px; padding: 3px; }
+  .seg button { border: 0; background: none; min-height: 40px; padding: 4px 14px; border-radius: 999px; font-weight: 700; cursor: pointer; }
+  .seg button[aria-pressed=true] { background: var(--green); color: var(--on-green); }
+  .tools input { flex: 1 1 200px; min-height: 44px; }
+  .upd { font-size: 14px; }
+  main { max-width: 1240px; margin: 14px auto 60px; padding: 0 16px; }
+  #list { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 1000px) { #list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .req { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); }
+  .req.st-pending { background: var(--card); }
+  .req.st-approved, .req.st-rejected { border-color: transparent; }
+  .req .thumb { width: 56px; height: 56px; grid-row: span 2; }
+  .req .meta b { font-size: 18px; display: block; line-height: 1.25; }
+  .req .meta span { color: var(--muted); font-size: 15px; }
+  .req .who { font-size: 14px; color: var(--muted); grid-column: 2 / 4; }
+  .votes { display: grid; place-items: center; min-width: 58px; min-height: 52px; border-radius: 12px; background: var(--soft); border: 0; cursor: pointer; }
+  .votes b { font-size: 22px; line-height: 1; }
+  .votes small { font-size: 12px; color: var(--muted); }
+  .acts { grid-column: 1 / -1; display: flex; gap: 8px; }
+  .acts button { flex: 1; min-height: 46px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); font-weight: 800; font-size: 16px; cursor: pointer; }
+  .acts .yes { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .acts .no { background: var(--no); border-color: var(--no); color: #fff; }
+  .new { background: var(--gold); color: #fff; font-size: 12px; font-weight: 800; padding: 1px 8px; border-radius: 999px; margin-inline-start: 6px; vertical-align: middle; }
+  .voters { grid-column: 1 / -1; font-size: 14px; color: var(--muted); }
+  .gate { max-width: 520px; margin: 60px auto; text-align: center; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-note" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 17V6l9-2v11"/><circle cx="7" cy="17" r="2"/><circle cx="16" cy="15" r="2"/></symbol></defs></svg>
+<header class="top"><div class="in">
+  <h1>בקשות שירים</h1>
+  <span class="count" id="count"></span>
+  <span class="sp"></span>
+  <button type="button" class="openbtn" id="openBtn">הבקשות פתוחות</button>
+</div></header>
+<div class="tools">
+  <div class="seg" role="group" aria-label="סינון">
+    <button type="button" data-f="pending" aria-pressed="true">ממתינים</button>
+    <button type="button" data-f="approved" aria-pressed="false">אושרו</button>
+    <button type="button" data-f="rejected" aria-pressed="false">נדחו</button>
+    <button type="button" data-f="all" aria-pressed="false">הכול</button>
+  </div>
+  <input type="search" id="q" placeholder="חיפוש שיר, זמר או אורח" aria-label="חיפוש">
+  <span class="upd muted" id="upd"></span>
+</div>
+<main><div id="list"><p class="empty">טוען…</p></div></main>
+<script type="module" src="assets/dj.js"></script>
+</body>
+</html>

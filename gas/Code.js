@@ -1,0 +1,713 @@
+/**
+ * מערכת ה-QR לחתונה של נועם ומוריאל – השרת.
+ *
+ * הקובץ הזה רץ ב-Google Apps Script, בתוך Google Sheet בחשבון של נועם.
+ * הטבלה היא מסד הנתונים, והתמונות נשמרות ב-Google Drive.
+ * הוראות התקנה: README.md במאגר.
+ *
+ * הסקריפט מורשה לגשת רק לטבלה שלו ולקבצים שהוא עצמו יצר ב-Drive
+ * (ההרשאות מוגדרות ב-appsscript.json).
+ */
+
+const VERSION = '2026-12-18.1';
+
+const CFG = {
+  SITE: 'https://noam1368.github.io/wedding/',
+  ALLOWED_ORIGINS: ['https://noam1368.github.io'],
+  MAX_WAITING_MAGNETS: 3, // מגנטים של אורח אחד שמחכים בתור בבת אחת
+  MAX_TOTAL_MAGNETS: 0,   // מגנטים לאורח לכל הערב. 0 = בלי הגבלה
+  MAX_OPEN_SONGS: 3,      // בקשות שירים של אורח שעוד לא טופלו
+  MAX_FILE_MB: 40,
+  CHUNK: 1572864,         // 1.5MB, כפולה של 256KB כמו ש-Drive דורש
+  LIST_CACHE_SEC: 6,
+};
+
+// כל טבלה: שם הגיליון, ועמודות [מפתח בקוד, כותרת בגיליון].
+const TABLES = {
+  guests: {
+    sheet: 'אורחים', rows: 2000,
+    cols: [['id', 'מזהה'], ['name', 'שם'], ['phone', 'טלפון'], ['token', 'קוד גישה'], ['createdAt', 'נרשם']],
+  },
+  songs: {
+    sheet: 'שירים', rows: 2000, status: ['pending', 'approved', 'rejected'],
+    cols: [['id', 'מזהה'], ['title', 'שיר'], ['artist', 'זמר'], ['itunesId', 'iTunes'], ['art', 'תמונה'],
+      ['guestId', 'ביקש (מזהה)'], ['guestName', 'ביקש'], ['createdAt', 'זמן'], ['status', 'מצב'], ['decidedAt', 'זמן החלטה']],
+  },
+  votes: {
+    sheet: 'קולות', rows: 6000,
+    cols: [['songId', 'שיר (מזהה)'], ['guestId', 'אורח (מזהה)'], ['createdAt', 'זמן']],
+  },
+  magnets: {
+    sheet: 'מגנטים', rows: 3000, status: ['waiting', 'printed'],
+    cols: [['id', 'מזהה'], ['guestId', 'אורח (מזהה)'], ['guestName', 'אורח'], ['fileId', 'קובץ (מזהה)'], ['fileName', 'שם הקובץ'],
+      ['size', 'גודל'], ['createdAt', 'זמן'], ['status', 'מצב'], ['printedAt', 'הודפס']],
+  },
+  photos: {
+    sheet: 'תמונות', rows: 6000,
+    cols: [['id', 'מזהה'], ['guestId', 'אורח (מזהה)'], ['guestName', 'אורח'], ['kind', 'סוג'], ['fileId', 'קובץ (מזהה)'],
+      ['fileName', 'שם הקובץ'], ['size', 'גודל'], ['mime', 'פורמט'], ['mode', 'דרך'], ['createdAt', 'זמן']],
+  },
+  log: {
+    sheet: 'שגיאות', rows: 2000,
+    cols: [['time', 'זמן'], ['action', 'פעולה'], ['guestId', 'אורח'], ['error', 'שגיאה']],
+  },
+};
+
+const KINDS = { couple: 'FOLDER_COUPLE', magnet: 'FOLDER_MAGNETS', blessing: 'FOLDER_BLESSINGS', test: 'FOLDER_TEST' };
+const MIME_BY_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic', heif: 'image/heif', webp: 'image/webp', gif: 'image/gif' };
+const EXT_BY_MIME = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/heic': 'heic', 'image/heif': 'heif', 'image/webp': 'webp', 'image/gif': 'gif' };
+const UPLOAD_URL = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,size,mimeType,parents';
+const DRIVE_URL = 'https://www.googleapis.com/drive/v3/';
+
+// ---------------------------------------------------------------------------
+// כניסה
+
+function doGet(e) {
+  const p = (e && e.parameter) || {};
+  return respond(route(p.action ? p : { action: 'ping' }));
+}
+
+function doPost(e) {
+  let p;
+  try {
+    p = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+  } catch (err) {
+    return respond({ ok: false, error: 'bad_json', message: 'בקשה לא תקינה' });
+  }
+  return respond(route(p));
+}
+
+function respond(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+const ACTIONS = {
+  ping, register, songs: songsList, addSong, vote,
+  startUpload, uploadChunk, finishUpload, myStatus,
+  djList, djSet, djOpen, phList, phSet, phOpen, stats,
+};
+
+function route(p) {
+  const fn = Object.prototype.hasOwnProperty.call(ACTIONS, p.action) ? ACTIONS[p.action] : null;
+  if (!fn) return { ok: false, error: 'unknown_action', message: 'פעולה לא מוכרת' };
+  try {
+    const out = fn(p) || {};
+    out.ok = true;
+    return out;
+  } catch (err) {
+    const code = err.code || 'server_error';
+    if (!err.code || code === 'drive_error') logError(p.action, p.guestId, err);
+    return { ok: false, error: code, message: err.code ? err.message : 'שגיאה בשרת, נסו שוב' };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// עזרים
+
+function fail(code, message) {
+  const e = new Error(message || code);
+  e.code = code;
+  throw e;
+}
+
+function nowIso() { return new Date().toISOString(); }
+
+function rid(prefix, n) { return prefix + Utilities.getUuid().replace(/-/g, '').slice(0, n || 8); }
+
+function clean(s, max) {
+  return String(s == null ? '' : s)
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[=]+/, '') // שלא ייכתב בטבלה כנוסחה
+    .slice(0, max || 100)
+    .trim();
+}
+
+function norm(s) {
+  return String(s || '').toLowerCase()
+    .replace(/[\u0591-\u05C7]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+function normPhone(p) {
+  let d = String(p == null ? '' : p).replace(/[^\d+]/g, '');
+  if (d.indexOf('+972') === 0) d = '0' + d.slice(4);
+  else if (d.indexOf('972') === 0 && d.length === 12) d = '0' + d.slice(3);
+  d = d.replace(/\+/g, '');
+  if (/^5\d{8}$/.test(d)) d = '0' + d; // אם הטבלה מחקה את ה-0 בהתחלה
+  return d;
+}
+
+function validPhone(d) { return /^05\d{8}$/.test(d) || /^0[2-9]\d{7}$/.test(d) || /^[1-9]\d{9,14}$/.test(d); }
+
+function byTime(a, b) { return a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0; }
+
+function prop(k) { return PropertiesService.getScriptProperties().getProperty(k) || ''; }
+function setProp(k, v) { PropertiesService.getScriptProperties().setProperty(k, String(v)); }
+
+function cacheGet(k) {
+  try { const v = CacheService.getScriptCache().get(k); return v ? JSON.parse(v) : null; } catch (e) { return null; }
+}
+function cachePut(k, v, sec) {
+  try { CacheService.getScriptCache().put(k, JSON.stringify(v), sec || 600); } catch (e) { /* ערך גדול מדי */ }
+}
+function cacheDel(k) {
+  try { CacheService.getScriptCache().remove(k); } catch (e) { /* לא חשוב */ }
+}
+
+function locked(fn) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) fail('busy', 'השרת עמוס כרגע, נסו שוב בעוד רגע');
+  try {
+    const out = fn();
+    SpreadsheetApp.flush();
+    return out;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function logError(action, guestId, err) {
+  try {
+    addRow('log', { time: nowIso(), action: action || '', guestId: guestId || '', error: String(err && (err.stack || err.message) || err).slice(0, 500) });
+  } catch (e) { /* לא מפילים בקשה בגלל לוג */ }
+}
+
+// ---------------------------------------------------------------------------
+// הטבלה
+
+function keysOf(t) { return TABLES[t].cols.map(c => c[0]); }
+
+function tableSheet(t) {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TABLES[t].sheet);
+  if (!sh) fail('not_setup', 'המערכת עוד לא הותקנה');
+  return sh;
+}
+
+function cell(v) { return v instanceof Date ? v.toISOString() : v == null ? '' : String(v); }
+
+function rows(t) {
+  const sh = tableSheet(t);
+  const keys = keysOf(t);
+  const last = sh.getLastRow();
+  if (last < 2) return [];
+  return sh.getRange(2, 1, last - 1, keys.length).getValues()
+    .map((r, i) => {
+      const o = { _row: i + 2 };
+      keys.forEach((k, j) => { o[k] = cell(r[j]); });
+      return o;
+    })
+    .filter(o => o[keys[0]] !== '');
+}
+
+function rowValues(t, o) { return keysOf(t).map(k => (o[k] == null ? '' : String(o[k]))); }
+
+function addRow(t, o) { tableSheet(t).appendRow(rowValues(t, o)); }
+
+function setRow(t, o) { tableSheet(t).getRange(o._row, 1, 1, keysOf(t).length).setValues([rowValues(t, o)]); }
+
+// ---------------------------------------------------------------------------
+// אורחים
+
+// המפתח כולל "דור", כדי שאחרי clearTestData אורחים ישנים לא יזוהו מהזיכרון.
+function guestKey(id) { return 'g' + (prop('GEN') || '0') + '_' + id; }
+
+function guestById(id) {
+  if (!id || typeof id !== 'string') return null;
+  const c = cacheGet(guestKey(id));
+  if (c) return c;
+  const g = rows('guests').find(r => r.id === id);
+  if (!g) return null;
+  delete g._row;
+  cachePut(guestKey(id), g, 21600);
+  return g;
+}
+
+function auth(p) {
+  const g = guestById(p.guestId);
+  if (!g || !p.token || g.token !== p.token) fail('auth', 'צריך להירשם שוב');
+  return g;
+}
+
+function ping() {
+  return {
+    time: nowIso(), version: VERSION, setup: !!prop('FOLDER_MAGNETS'),
+    songsOpen: prop('SONGS_OPEN') !== '0', magnetsOpen: prop('MAGNETS_OPEN') !== '0',
+  };
+}
+
+function register(p) {
+  const name = clean(p.name, 40);
+  const phone = normPhone(p.phone);
+  if (name.length < 2) fail('bad_name', 'נא לכתוב שם');
+  if (!validPhone(phone)) fail('bad_phone', 'מספר הטלפון לא נראה תקין');
+  return locked(() => {
+    let g = rows('guests').find(r => normPhone(r.phone) === phone);
+    if (g) {
+      if (g.name !== name) { g.name = name; setRow('guests', g); }
+      cacheDel(guestKey(g.id));
+    } else {
+      g = { id: rid('g', 8), name, phone, token: 't' + Utilities.getUuid().replace(/-/g, ''), createdAt: nowIso() };
+      addRow('guests', g);
+    }
+    return { guestId: g.id, token: g.token, name: g.name };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// שירים
+
+function songKey(title, artist) { return norm(title) + '|' + norm(artist); }
+
+function votesBySong() {
+  const by = {};
+  rows('votes').forEach(v => { (by[v.songId] = by[v.songId] || []).push(v.guestId); });
+  return by;
+}
+
+function songsList() {
+  const cached = cacheGet('songs');
+  if (cached) return cached;
+  const by = votesBySong();
+  const out = {
+    open: prop('SONGS_OPEN') !== '0',
+    max: CFG.MAX_OPEN_SONGS,
+    songs: rows('songs').map(s => ({ id: s.id, t: s.title, a: s.artist, art: s.art, s: s.status || 'pending', at: s.createdAt, g: s.guestId, vs: by[s.id] || [] })),
+  };
+  cachePut('songs', out, CFG.LIST_CACHE_SEC);
+  return out;
+}
+
+function addSong(p) {
+  const g = auth(p);
+  const title = clean(p.title, 120);
+  const artist = clean(p.artist, 80);
+  const itunesId = String(p.itunesId || '').replace(/\D/g, '').slice(0, 20);
+  const art = /^https:\/\/[a-z0-9.-]+\.mzstatic\.com\/[^\s"'<>]+$/i.test(String(p.art || '')) ? String(p.art).slice(0, 300) : '';
+  if (!title) fail('bad_song', 'נא לכתוב שם של שיר');
+  if (prop('SONGS_OPEN') === '0') fail('songs_closed', 'ה-DJ סגר את הבקשות לעכשיו');
+  return locked(() => {
+    const songs = rows('songs');
+    const key = songKey(title, artist);
+    let s = songs.find(x => (itunesId && x.itunesId === itunesId) || songKey(x.title, x.artist) === key);
+    const existed = !!s;
+    if (!s) {
+      const open = songs.filter(x => x.guestId === g.id && (x.status || 'pending') === 'pending').length;
+      if (open >= CFG.MAX_OPEN_SONGS) {
+        fail('too_many_songs', 'יש לך כבר ' + CFG.MAX_OPEN_SONGS + ' בקשות שמחכות ל-DJ. בינתיים אפשר לתת +1 לשירים אחרים.');
+      }
+      s = { id: rid('s', 7), title, artist, itunesId, art, guestId: g.id, guestName: g.name, createdAt: nowIso(), status: 'pending', decidedAt: '' };
+      addRow('songs', s);
+    }
+    if (!rows('votes').some(v => v.songId === s.id && v.guestId === g.id)) {
+      addRow('votes', { songId: s.id, guestId: g.id, createdAt: nowIso() });
+    }
+    cacheDel('songs');
+    return { songId: s.id, existed, status: s.status || 'pending' };
+  });
+}
+
+function vote(p) {
+  const g = auth(p);
+  const on = !(p.on === false || p.on === 'false' || p.on === 0);
+  return locked(() => {
+    if (!rows('songs').some(s => s.id === p.songId)) fail('no_song', 'השיר לא נמצא');
+    const mine = rows('votes').filter(v => v.songId === p.songId && v.guestId === g.id);
+    if (on && !mine.length) addRow('votes', { songId: p.songId, guestId: g.id, createdAt: nowIso() });
+    if (!on && mine.length) {
+      const sh = tableSheet('votes');
+      mine.map(v => v._row).sort((a, b) => b - a).forEach(r => sh.deleteRow(r));
+    }
+    cacheDel('songs');
+    return { voted: on };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// העלאות ל-Drive
+
+function fileExt(name, mime) {
+  const m = /\.([a-z0-9]{2,5})$/i.exec(String(name || ''));
+  const e = m ? m[1].toLowerCase() : '';
+  if (MIME_BY_EXT[e]) return e === 'jpeg' ? 'jpg' : e;
+  return EXT_BY_MIME[mime] || 'jpg';
+}
+
+function safeName(s) { return clean(s, 30).replace(/[\\/:*?"<>|#%]+/g, '-').replace(/\s+/g, ' ') || 'אורח'; }
+
+function stamp() { return Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'yyyy-MM-dd_HH-mm-ss'); }
+
+function driveToken() { return ScriptApp.getOAuthToken(); }
+
+function hdr(res, name) {
+  const h = (res.getAllHeaders ? res.getAllHeaders() : res.getHeaders()) || {};
+  const key = Object.keys(h).find(k => k.toLowerCase() === name.toLowerCase());
+  const v = key ? h[key] : '';
+  return Array.isArray(v) ? v[0] : v;
+}
+
+function drive(method, path, body) {
+  const opts = { method, headers: { Authorization: 'Bearer ' + driveToken() }, muteHttpExceptions: true };
+  if (body) { opts.contentType = 'application/json; charset=UTF-8'; opts.payload = JSON.stringify(body); }
+  const res = UrlFetchApp.fetch(DRIVE_URL + path, opts);
+  const code = res.getResponseCode();
+  if (code === 404) return null;
+  if (code >= 300) fail('drive_error', 'Drive ' + code + ': ' + res.getContentText().slice(0, 300));
+  const txt = res.getContentText();
+  return txt ? JSON.parse(txt) : {};
+}
+
+function driveGet(id) {
+  if (!/^[\w-]{10,200}$/.test(String(id || ''))) return null;
+  return drive('get', 'files/' + encodeURIComponent(id) + '?fields=id,name,size,mimeType,parents,trashed');
+}
+
+function driveFind(folderId, name) {
+  const q = "'" + folderId + "' in parents and name = '" + String(name).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "' and trashed = false";
+  const r = drive('get', 'files?pageSize=5&fields=files(id,name,size,mimeType,parents)&q=' + encodeURIComponent(q));
+  return (r && r.files && r.files[0]) || null;
+}
+
+function createSession(fileName, mime, size, folderId, who, origin) {
+  const meta = { name: fileName, parents: [folderId], description: 'הועלה על ידי ' + who };
+  const base = { Authorization: 'Bearer ' + driveToken(), 'X-Upload-Content-Type': mime, 'X-Upload-Content-Length': String(size) };
+  const opts = headers => ({
+    method: 'post', contentType: 'application/json; charset=UTF-8', payload: JSON.stringify(meta),
+    headers, muteHttpExceptions: true, followRedirects: false,
+  });
+  let res = null;
+  // Origin מאפשר לדפדפן של האורח להעלות ישירות ל-Drive
+  if (CFG.ALLOWED_ORIGINS.indexOf(origin) >= 0) {
+    try { res = UrlFetchApp.fetch(UPLOAD_URL, opts(Object.assign({ Origin: origin }, base))); } catch (e) { res = null; }
+    if (res && res.getResponseCode() !== 200) res = null;
+  }
+  if (!res) res = UrlFetchApp.fetch(UPLOAD_URL, opts(base));
+  if (res.getResponseCode() !== 200) fail('drive_error', 'Drive ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 300));
+  const loc = hdr(res, 'Location');
+  if (!loc) fail('drive_error', 'Drive did not return an upload session');
+  return loc;
+}
+
+function kindByFolder(parents) {
+  const ks = Object.keys(KINDS);
+  for (let i = 0; i < ks.length; i++) {
+    if ((parents || []).indexOf(prop(KINDS[ks[i]])) >= 0) return ks[i];
+  }
+  return '';
+}
+
+function startUpload(p) {
+  const g = auth(p);
+  const kind = Object.prototype.hasOwnProperty.call(KINDS, p.kind) ? p.kind : fail('bad_kind', 'סוג העלאה לא מוכר');
+  const size = Math.floor(Number(p.size) || 0);
+  if (size <= 0) fail('bad_size', 'הקובץ ריק');
+  if (size > CFG.MAX_FILE_MB * 1048576) fail('bad_size', 'הקובץ גדול מדי (עד ' + CFG.MAX_FILE_MB + 'MB)');
+  let mime = String(p.mime || '').toLowerCase();
+  const ext = fileExt(p.name, mime);
+  if (!mime || mime === 'application/octet-stream') mime = MIME_BY_EXT[ext] || '';
+  if (!/^image\/[a-z0-9.+-]+$/.test(mime)) fail('bad_type', 'אפשר לשלוח רק תמונות');
+
+  if (kind === 'magnet') {
+    if (prop('MAGNETS_OPEN') === '0') fail('magnets_closed', 'עמדת המגנטים לא מקבלת תמונות כרגע');
+    const mine = rows('magnets').filter(m => m.guestId === g.id);
+    if (mine.filter(m => m.status === 'waiting').length >= CFG.MAX_WAITING_MAGNETS) {
+      fail('too_many_magnets', 'יש לך כבר ' + CFG.MAX_WAITING_MAGNETS + ' מגנטים בתור. אפשר לשלוח עוד אחרי שאחד יודפס.');
+    }
+    if (CFG.MAX_TOTAL_MAGNETS && mine.length >= CFG.MAX_TOTAL_MAGNETS) {
+      fail('magnet_limit', 'הגעת למספר המגנטים המקסימלי לאורח');
+    }
+  }
+
+  const folderId = prop(KINDS[kind]) || fail('not_setup', 'המערכת עוד לא הותקנה');
+  const fileName = stamp() + '_' + safeName(g.name) + '_' + rid('', 4) + '.' + ext;
+  const sessionUrl = createSession(fileName, mime, size, folderId, g.name, p.origin);
+  const uploadId = rid('u', 16);
+  cachePut('up_' + uploadId, { sessionUrl, guestId: g.id, kind, fileName, mime, size, folderId }, 21600);
+  return { uploadId, sessionUrl, fileName, chunk: CFG.CHUNK };
+}
+
+// דרך גיבוי: הטלפון שולח חתיכות לסקריפט, והסקריפט מעביר אותן ל-Drive.
+function uploadChunk(p) {
+  const g = auth(p);
+  const rec = cacheGet('up_' + p.uploadId) || fail('expired', 'ההעלאה פגה, נסו שוב');
+  if (rec.guestId !== g.id) fail('auth', 'צריך להירשם שוב');
+  const bytes = Utilities.base64Decode(String(p.data || ''));
+  const offset = Math.floor(Number(p.offset) || 0);
+  const total = Number(rec.size);
+  const end = offset + bytes.length - 1;
+  if (!bytes.length || end >= total) fail('bad_chunk', 'חלק לא תקין');
+  const res = UrlFetchApp.fetch(rec.sessionUrl, {
+    method: 'put', payload: bytes, contentType: rec.mime,
+    headers: { Authorization: 'Bearer ' + driveToken(), 'Content-Range': 'bytes ' + offset + '-' + end + '/' + total },
+    muteHttpExceptions: true, followRedirects: false,
+  });
+  const code = res.getResponseCode();
+  if (code === 308) {
+    const r = hdr(res, 'Range');
+    return { done: false, next: r ? Number(String(r).split('-')[1]) + 1 : 0 };
+  }
+  if (code === 200 || code === 201) return { done: true, fileId: JSON.parse(res.getContentText()).id };
+  fail('drive_error', 'Drive ' + code + ': ' + res.getContentText().slice(0, 300));
+}
+
+function finishUpload(p) {
+  const g = auth(p);
+  const doneKey = 'done_' + p.uploadId;
+  const prev = p.uploadId ? cacheGet(doneKey) : null;
+  if (prev) return prev;
+
+  const rec = p.uploadId ? cacheGet('up_' + p.uploadId) : null;
+  if (rec && rec.guestId !== g.id) fail('auth', 'צריך להירשם שוב');
+  let file = p.fileId ? driveGet(p.fileId) : null;
+  if (!file && rec) file = driveFind(rec.folderId, rec.fileName);
+  if (!file || file.trashed) fail('not_found', 'התמונה לא הגיעה. נסו שוב');
+  const kind = kindByFolder(file.parents);
+  if (!kind || (rec && kind !== rec.kind)) fail('not_found', 'התמונה לא הגיעה. נסו שוב');
+
+  const out = locked(() => {
+    if (kind === 'magnet') {
+      const ex = rows('magnets').find(m => m.fileId === file.id);
+      if (ex) return { id: ex.id };
+      const m = {
+        id: rid('m', 7), guestId: g.id, guestName: g.name, fileId: file.id, fileName: file.name,
+        size: file.size || (rec && rec.size) || '', createdAt: nowIso(), status: 'waiting', printedAt: '',
+      };
+      addRow('magnets', m);
+      const th = String(p.thumb || '');
+      if (/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(th) && th.length < 90000) cachePut('th_' + m.id, th, 21600);
+      return { id: m.id };
+    }
+    const ex = rows('photos').find(x => x.fileId === file.id);
+    if (ex) return { id: ex.id };
+    const ph = {
+      id: rid('p', 8), guestId: g.id, guestName: g.name, kind, fileId: file.id, fileName: file.name,
+      size: file.size || '', mime: file.mimeType || '', mode: clean(p.mode, 10), createdAt: nowIso(),
+    };
+    addRow('photos', ph);
+    return { id: ph.id };
+  });
+  out.fileId = file.id;
+  out.kind = kind;
+  out.size = Number(file.size) || 0;
+  out.mime = file.mimeType || '';
+  if (p.uploadId) { cachePut(doneKey, out, 21600); cacheDel('up_' + p.uploadId); }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// מגנטים: תור הוגן
+
+// התמונה הראשונה שמחכה של כל אורח לפני השנייה של מישהו אחר. בתוך אותו סבב, לפי הזמן.
+function fairQueue(mags) {
+  const waiting = mags.filter(m => m.status === 'waiting').sort(byTime);
+  const seen = {};
+  waiting.forEach(m => { seen[m.guestId] = (seen[m.guestId] || 0) + 1; m.round = seen[m.guestId]; });
+  return waiting.sort((a, b) => a.round - b.round || byTime(a, b));
+}
+
+function myStatus(p) {
+  const g = auth(p);
+  const mags = rows('magnets');
+  const queue = fairQueue(mags);
+  return {
+    name: g.name,
+    magnetsOpen: prop('MAGNETS_OPEN') !== '0',
+    waiting: queue.length,
+    magnets: mags.filter(m => m.guestId === g.id).sort(byTime).map(m => ({
+      id: m.id, s: m.status, at: m.createdAt, printedAt: m.printedAt,
+      pos: m.status === 'waiting' ? queue.findIndex(q => q.id === m.id) + 1 : 0,
+    })),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// מסך ה-DJ
+
+function djAuth(p) { if (!p.key || p.key !== prop('DJ_KEY')) fail('auth', 'הקישור למסך ה-DJ לא תקין'); }
+
+function djList(p) {
+  djAuth(p);
+  const names = {};
+  rows('guests').forEach(g => { names[g.id] = g.name; });
+  const by = votesBySong();
+  return {
+    open: prop('SONGS_OPEN') !== '0',
+    songs: rows('songs').map(s => ({
+      id: s.id, t: s.title, a: s.artist, art: s.art, s: s.status || 'pending', at: s.createdAt, d: s.decidedAt, by: s.guestName,
+      voters: (by[s.id] || []).map(id => names[id] || '?'),
+    })),
+  };
+}
+
+function djSet(p) {
+  djAuth(p);
+  const st = ['pending', 'approved', 'rejected'].indexOf(p.status) >= 0 ? p.status : fail('bad_status', 'מצב לא מוכר');
+  return locked(() => {
+    const s = rows('songs').find(x => x.id === p.songId) || fail('no_song', 'השיר לא נמצא');
+    s.status = st;
+    s.decidedAt = st === 'pending' ? '' : nowIso();
+    setRow('songs', s);
+    cacheDel('songs');
+    return { status: st };
+  });
+}
+
+function djOpen(p) {
+  djAuth(p);
+  setProp('SONGS_OPEN', p.open ? '1' : '0');
+  cacheDel('songs');
+  return { open: !!p.open };
+}
+
+// ---------------------------------------------------------------------------
+// מסך צלם המגנטים
+
+function phAuth(p) { if (!p.key || p.key !== prop('PHOTO_KEY')) fail('auth', 'הקישור למסך הצלם לא תקין'); }
+
+function phList(p) {
+  phAuth(p);
+  const mags = rows('magnets');
+  const queue = fairQueue(mags);
+  const known = {};
+  (Array.isArray(p.known) ? p.known : []).forEach(id => { known[id] = 1; });
+  const need = queue.filter(m => !known[m.id]).slice(0, 40).map(m => 'th_' + m.id);
+  let thumbs = {};
+  if (need.length) { try { thumbs = CacheService.getScriptCache().getAll(need) || {}; } catch (e) { thumbs = {}; } }
+  const item = m => ({ id: m.id, name: m.guestName, fileId: m.fileId, fileName: m.fileName, at: m.createdAt, printedAt: m.printedAt, s: m.status });
+  return {
+    open: prop('MAGNETS_OPEN') !== '0',
+    folder: prop('FOLDER_MAGNETS'),
+    total: mags.length,
+    queue: queue.map(m => {
+      const o = item(m);
+      const t = thumbs['th_' + m.id];
+      if (t) { try { o.thumb = JSON.parse(t); } catch (e) { /* בלי תמונה מוקטנת */ } }
+      return o;
+    }),
+    printed: mags.filter(m => m.status === 'printed').sort((a, b) => (a.printedAt < b.printedAt ? 1 : -1)).slice(0, 40).map(item),
+  };
+}
+
+function phSet(p) {
+  phAuth(p);
+  const st = ['waiting', 'printed'].indexOf(p.status) >= 0 ? p.status : fail('bad_status', 'מצב לא מוכר');
+  return locked(() => {
+    const m = rows('magnets').find(x => x.id === p.id) || fail('no_magnet', 'המגנט לא נמצא');
+    m.status = st;
+    m.printedAt = st === 'printed' ? nowIso() : '';
+    setRow('magnets', m);
+    return { status: st };
+  });
+}
+
+function phOpen(p) {
+  phAuth(p);
+  setProp('MAGNETS_OPEN', p.open ? '1' : '0');
+  return { open: !!p.open };
+}
+
+// ---------------------------------------------------------------------------
+// סיכום לדף הבדיקות
+
+function stats(p) {
+  if (!p.key || p.key !== prop('ADMIN_KEY')) fail('auth', 'הקישור לדף הבדיקות לא תקין');
+  const count = t => rows(t).length;
+  return {
+    guests: count('guests'), songs: count('songs'), votes: count('votes'),
+    magnets: count('magnets'), photos: count('photos'), errors: count('log'),
+    version: VERSION,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// התקנה. מריצים פעם אחת מתוך העורך: בוחרים setup ולוחצים "הרצה".
+
+function setup() {
+  const book = SpreadsheetApp.getActiveSpreadsheet();
+  const ours = Object.keys(TABLES).map(t => TABLES[t].sheet).concat(['קישורים']);
+  Object.keys(TABLES).forEach(t => {
+    const def = TABLES[t];
+    const sh = book.getSheetByName(def.sheet) || book.insertSheet(def.sheet);
+    if (sh.getMaxRows() < def.rows) sh.insertRowsAfter(sh.getMaxRows(), def.rows - sh.getMaxRows());
+    // טקסט פשוט, כדי שהטבלה לא תמחק 0 בהתחלה של מספר טלפון ולא תהפוך זמנים לתאריכים
+    sh.getRange(1, 1, sh.getMaxRows(), def.cols.length).setNumberFormat('@');
+    sh.getRange(1, 1, 1, def.cols.length).setValues([def.cols.map(c => c[1])]).setFontWeight('bold').setBackground('#e3ece5');
+    sh.setFrozenRows(1);
+    if (def.status) {
+      const col = keysOf(t).indexOf('status') + 1;
+      const rule = SpreadsheetApp.newDataValidation().requireValueInList(def.status, true).setAllowInvalid(false).build();
+      sh.getRange(2, col, sh.getMaxRows() - 1, 1).setDataValidation(rule);
+    }
+  });
+  book.getSheets().forEach(sh => {
+    if (ours.indexOf(sh.getName()) < 0 && sh.getLastRow() === 0 && book.getSheets().length > 1) book.deleteSheet(sh);
+  });
+
+  ['DJ_KEY', 'PHOTO_KEY', 'ADMIN_KEY'].forEach(k => { if (!prop(k)) setProp(k, rid('', 20)); });
+  if (!prop('SONGS_OPEN')) setProp('SONGS_OPEN', '1');
+  if (!prop('MAGNETS_OPEN')) setProp('MAGNETS_OPEN', '1');
+
+  const root = ensureFolder('ROOT_FOLDER', 'חתונה – נועם ומוריאל', null);
+  ensureFolder('FOLDER_COUPLE', 'תמונות לזוג', root);
+  ensureFolder('FOLDER_MAGNETS', 'מגנטים', root);
+  ensureFolder('FOLDER_BLESSINGS', 'ברכות', root);
+  ensureFolder('FOLDER_TEST', 'בדיקות', root);
+  writeLinks();
+  Logger.log('ההתקנה הסתיימה. הקישורים בגיליון "קישורים".');
+}
+
+function ensureFolder(key, name, parent) {
+  const id = prop(key);
+  if (id) {
+    const f = driveGet(id);
+    if (f && !f.trashed) return id;
+  }
+  const body = { name, mimeType: 'application/vnd.google-apps.folder' };
+  if (parent) body.parents = [parent];
+  const f = drive('post', 'files?fields=id', body);
+  setProp(key, f.id);
+  return f.id;
+}
+
+function folderUrl(key) { return 'https://drive.google.com/drive/folders/' + prop(key); }
+
+function writeLinks() {
+  const book = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = book.getSheetByName('קישורים') || book.insertSheet('קישורים');
+  sh.clear();
+  const rowsOut = [
+    ['מה', 'קישור', 'למי'],
+    ['דף האורחים (ה-QR)', CFG.SITE, 'כולם'],
+    ['מסך ה-DJ', CFG.SITE + 'dj.html#' + prop('DJ_KEY'), 'רק ל-DJ'],
+    ['מסך צלם המגנטים', CFG.SITE + 'photo.html#' + prop('PHOTO_KEY'), 'רק לצלם'],
+    ['דף הבדיקות', CFG.SITE + 'test.html#' + prop('ADMIN_KEY'), 'רק לנועם'],
+    ['תיקייה ראשית ב-Drive', folderUrl('ROOT_FOLDER'), 'נועם ומוריאל'],
+    ['תמונות לזוג', folderUrl('FOLDER_COUPLE'), 'נועם ומוריאל'],
+    ['מגנטים', folderUrl('FOLDER_MAGNETS'), 'לשתף עם הצלם'],
+    ['ברכות', folderUrl('FOLDER_BLESSINGS'), 'נועם ומוריאל'],
+    ['בדיקות', folderUrl('FOLDER_TEST'), 'נועם'],
+  ];
+  sh.getRange(1, 1, rowsOut.length, 3).setValues(rowsOut);
+  sh.getRange(1, 1, 1, 3).setFontWeight('bold');
+  sh.setFrozenRows(1);
+}
+
+// מחליף את הקישורים של ה-DJ, הצלם ודף הבדיקות (אם קישור דלף).
+function newKeys() {
+  ['DJ_KEY', 'PHOTO_KEY', 'ADMIN_KEY'].forEach(k => setProp(k, rid('', 20)));
+  writeLinks();
+}
+
+// מוחק את כל השורות (אורחים, שירים, קולות, מגנטים, תמונות) ומשאיר את הכותרות.
+// להריץ אחרי הניסיון עם החברים, לפני החתונה. הקבצים ב-Drive לא נמחקים.
+function clearTestData() {
+  ['guests', 'songs', 'votes', 'magnets', 'photos', 'log'].forEach(t => {
+    const sh = tableSheet(t);
+    const last = sh.getLastRow();
+    if (last > 1) sh.getRange(2, 1, last - 1, keysOf(t).length).clearContent();
+  });
+  setProp('GEN', String((Number(prop('GEN')) || 0) + 1));
+  cacheDel('songs');
+}
