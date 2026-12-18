@@ -339,3 +339,16 @@ export function demoBar(extra = '') {
 }
 
 export const keyFromHash = () => decodeURIComponent(location.hash.replace(/^#/, '')).trim();
+
+// The "i" button: opens the how-it-works window. It also opens by itself on the first visit.
+export function setupInfo(seenKey) {
+  const modal = $('#info');
+  const btn = $('#infoBtn');
+  if (!modal || !btn) return;
+  const open = () => { modal.classList.remove('hidden'); $('.box', modal).focus(); };
+  const close = () => { modal.classList.add('hidden'); store.set(seenKey, true); btn.focus(); };
+  btn.addEventListener('click', open);
+  modal.addEventListener('click', e => { if (e.target === modal || e.target.closest('[data-close]')) close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !modal.classList.contains('hidden')) close(); });
+  if (!store.get(seenKey)) open();
+}

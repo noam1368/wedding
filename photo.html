@@ -16,7 +16,8 @@
   header.top h1 { font-size: 22px; font-weight: 800; }
   header.top .count { font-size: 17px; font-weight: 700; }
   header.top .sp { flex: 1; }
-  header.top a, header.top button { min-height: 42px; display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 999px; font-weight: 800; border: 0; cursor: pointer; text-decoration: none; background: rgba(255,255,255,.14); color: inherit; }
+  header.top .infobtn { min-height: 40px; padding: 0; background: transparent; border: 2px solid currentColor; }
+  header.top a, header.top button:not(.infobtn) { min-height: 42px; display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 999px; font-weight: 800; border: 0; cursor: pointer; text-decoration: none; background: rgba(255,255,255,.14); color: inherit; }
   header.top .openbtn { background: var(--ok); color: #fff; }
   header.top .openbtn.closed { background: var(--no); }
   header.top .sound[aria-pressed=true] { background: var(--gold); color: #fff; }
@@ -61,6 +62,7 @@
 </head>
 <body>
 <header class="top"><div class="in">
+  <button type="button" class="infobtn" id="infoBtn" aria-label="איך זה עובד" title="איך זה עובד">i</button>
   <h1>תור מגנטים</h1>
   <span class="count" id="count"></span>
   <span class="sp"></span>
@@ -80,14 +82,41 @@
 </div></div>
 
 <main>
-  <p class="help muted" id="help">
-    לוחצים על כרטיס כדי לסמן אותו. כדי לסמן רצף, מסמנים כרטיס אחד ואז לוחצים על אחר עם <kbd>Shift</kbd>.
-    "הורדת המסומנות" מורידה כל תמונה כקובץ נפרד, באיכות המקורית שהאורח שלח (לא ZIP).
-    התור מסודר בהוגנות: התמונה הראשונה של כל אורח לפני השנייה של מישהו אחר.
-  </p>
+  <p class="help muted" id="help">לחיצה על כרטיס מסמנת אותו, ו-<kbd>Shift</kbd> עם לחיצה מסמן רצף. הסבר מלא בכפתור <b>i</b> למעלה.</p>
   <div id="queue"><p class="empty">טוען…</p></div>
   <details class="printed" id="printedBox"><summary id="printedTitle">הודפסו לאחרונה</summary><div id="printed" class="rows" style="margin-top:8px"></div></details>
 </main>
+<div id="info" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+  <div class="box" tabindex="-1">
+    <button type="button" class="x" data-close aria-label="סגירה">×</button>
+    <h2 id="infoTitle">איך זה עובד</h2>
+    <p>האורחים סורקים QR בשולחנות ושולחים תמונה מהטלפון. כל תמונה מגיעה לכאן באיכות המקורית ונכנסת לתור. המסך מתעדכן לבד, אין צורך לרענן.</p>
+    <h3>התור</h3>
+    <ul>
+      <li>המספר בעיגול הוא המקום בתור. העיגול הירוק הוא התמונה הבאה.</li>
+      <li>התור הוגן: התמונה הראשונה של כל אורח לפני השנייה של מישהו אחר. כל אורח יכול להחזיק עד 3 תמונות בתור.</li>
+    </ul>
+    <h3>סימון והורדה</h3>
+    <ul>
+      <li><b>סימון:</b> לחיצה על כרטיס מסמנת אותו. לרצף: מסמנים כרטיס אחד, ואז לוחצים על כרטיס אחר כשמחזיקים <kbd>Shift</kbd>. "בחירת הכל" מסמן את כל מה שבתור.</li>
+      <li><b>"הורדת המסומנות":</b> כל תמונה יורדת כקובץ נפרד, באיכות המקורית, בלי ZIP. אפשר גם "הורדה" בכרטיס אחד.</li>
+      <li><b>לאן זה יורד:</b> ב-Chrome או Edge במחשב, בהורדה הראשונה בוחרים תיקייה, ומאז הקבצים נשמרים בה. בדפדפן אחר הם יורדים לתיקיית ההורדות, ובפעם הראשונה צריך לאשר הורדה של כמה קבצים.</li>
+      <li>"ירדה למחשב ✓" מסמן מה כבר הורד במחשב הזה. שם הקובץ מתחיל בתאריך ובשעה וכולל את שם האורח.</li>
+    </ul>
+    <h3>אחרי ההדפסה</h3>
+    <ul>
+      <li>לוחצים <b>"הודפס ✓"</b> בכרטיס, או מסמנים כמה ולוחצים <b>"סימון המסומנות כמודפסות"</b>. האורח רואה בטלפון שהמגנט מוכן ובא לאסוף אותו מהעמדה.</li>
+      <li>טעיתם? בחלק "הודפסו לאחרונה" שבתחתית המסך יש "החזרה לתור".</li>
+    </ul>
+    <h3>עוד</h3>
+    <ul>
+      <li><b>"מקבלים תמונות":</b> לחיצה עוצרת קבלת תמונות חדשות, למשל כשנגמר הנייר. לחיצה נוספת פותחת שוב.</li>
+      <li><b>"צליל לתמונה חדשה":</b> צפצוף קצר כשמגיעה תמונה.</li>
+      <li>הקישור אישי, אל תעבירו אותו הלאה.</li>
+    </ul>
+    <button type="button" class="btn primary block ok" data-close>הבנתי</button>
+  </div>
+</div>
 <script type="module" src="assets/photo.js"></script>
 </body>
 </html>

@@ -138,3 +138,18 @@ label.field > span { display: block; font-weight: 700; margin-bottom: 4px; }
 .heart.on svg { fill: currentColor; }
 .heart[disabled] { cursor: default; }
 .st-rejected .heart { opacity: .45; }
+
+/* "i" button and the how-it-works window on the DJ and photographer screens */
+.infobtn { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 2px solid currentColor; background: transparent; color: inherit;
+  font: italic 700 21px/1 Georgia, 'Times New Roman', serif; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.modal { position: fixed; inset: 0; z-index: 60; background: rgba(8, 18, 12, .55); display: grid; place-items: center; padding: 16px; }
+.modal .box { position: relative; background: var(--card); color: var(--ink); border-radius: 18px; width: 100%; max-width: 640px; max-height: calc(100vh - 32px);
+  overflow: auto; padding: 22px 22px 18px; box-shadow: 0 10px 40px rgba(0, 0, 0, .25); animation: up .2s ease-out; }
+.modal .box:focus { outline: none; }
+.modal h2 { font-size: 25px; margin: 0 0 8px; padding-inline-end: 44px; }
+.modal h3 { font-size: 17px; margin: 16px 0 6px; color: var(--green); }
+.modal p, .modal li { font-size: 16px; line-height: 1.55; }
+.modal ul { margin: 0; padding-inline-start: 22px; }
+.modal li + li { margin-top: 5px; }
+.modal .x { position: absolute; top: 12px; inset-inline-end: 12px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--soft); color: var(--ink); font-size: 22px; cursor: pointer; }
+.modal .ok { margin-top: 18px; }

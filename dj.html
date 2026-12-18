@@ -54,6 +54,7 @@
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.5s-7.6-4.6-9.5-9.3C1 7.6 3.1 4.3 6.6 4.1c2.2-.1 4 1.1 5.4 3.1 1.4-2 3.2-3.2 5.4-3.1 3.5.2 5.6 3.5 4.1 7.1-1.9 4.7-9.5 9.3-9.5 9.3z"/></symbol><symbol id="i-note" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 17V6l9-2v11"/><circle cx="7" cy="17" r="2"/><circle cx="16" cy="15" r="2"/></symbol></defs></svg>
 <header class="top"><div class="in">
+  <button type="button" class="infobtn" id="infoBtn" aria-label="איך זה עובד" title="איך זה עובד">i</button>
   <h1>בקשות שירים</h1>
   <span class="count" id="count"></span>
   <span class="sp"></span>
@@ -70,6 +71,34 @@
   <span class="upd muted" id="upd"></span>
 </div>
 <main><div id="list"><p class="empty">טוען…</p></div></main>
+<div id="info" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+  <div class="box" tabindex="-1">
+    <button type="button" class="x" data-close aria-label="סגירה">×</button>
+    <h2 id="infoTitle">איך זה עובד</h2>
+    <p>האורחים סורקים QR בשולחנות ומבקשים שירים מהטלפון. כל בקשה מופיעה כאן תוך כמה שניות. המסך מתעדכן לבד, אין צורך לרענן.</p>
+    <h3>מה רואים בכל שורה</h3>
+    <ul>
+      <li>שם השיר והזמר, מי ביקש ומתי.</li>
+      <li>לב עם מספר: כמה אורחים רוצים את השיר, כולל מי שביקש. לחיצה על הלב מראה את השמות.</li>
+      <li>"חדש": בקשה שהגיעה מאז שפתחתם את המסך.</li>
+    </ul>
+    <h3>מה עושים</h3>
+    <ul>
+      <li><b>✓ אישור:</b> השורה נצבעת בירוק אצל כל האורחים.</li>
+      <li><b>✗ דחייה:</b> השורה נצבעת באדום, ואי אפשר יותר לתת לשיר לב.</li>
+      <li><b>↺ החזרה:</b> מחזיר שיר לממתינים, אם טעיתם.</li>
+      <li><b>סינון וחיפוש:</b> ממתינים, אושרו, נדחו או הכול. החיפוש מוצא שיר, זמר או שם של אורח.</li>
+      <li><b>"הבקשות פתוחות":</b> לחיצה סוגרת בקשות חדשות, למשל בזמן החופה. האורחים עדיין יכולים לתת לב. לחיצה נוספת פותחת שוב.</li>
+    </ul>
+    <h3>כדאי לדעת</h3>
+    <ul>
+      <li>כל אורח יכול לבקש עד 3 שירים שמחכים לתשובה. כשאתם מאשרים או דוחים, מתפנה לו מקום.</li>
+      <li>אותו שיר לא נכנס פעמיים: בקשה כפולה הופכת ללב לשיר שכבר ברשימה.</li>
+      <li>המסך עובד בטלפון ובמחשב. הקישור אישי, אל תעבירו אותו הלאה.</li>
+    </ul>
+    <button type="button" class="btn primary block ok" data-close>הבנתי</button>
+  </div>
+</div>
 <script type="module" src="assets/dj.js"></script>
 </body>
 </html>

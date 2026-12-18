@@ -1,6 +1,7 @@
-import { $, esc, api, toast, every, time, keyFromHash, demoBar, DEMO, store, sleep } from './core.js';
+import { $, esc, api, toast, every, time, keyFromHash, demoBar, DEMO, store, sleep, setupInfo } from './core.js';
 
 const key = keyFromHash();
+setupInfo('infoSeenPhoto');
 demoBar('<a href="index.html">דף האורחים</a> ·');
 const thumbs = new Map();      // magnet id -> small image (data URL)
 const selected = new Set();    // magnet ids

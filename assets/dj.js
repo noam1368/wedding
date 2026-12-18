@@ -1,6 +1,7 @@
-import { $, esc, api, toast, every, time, keyFromHash, demoBar, normText } from './core.js';
+import { $, esc, api, toast, every, time, keyFromHash, demoBar, normText, setupInfo } from './core.js';
 
 const key = keyFromHash();
+setupInfo('infoSeenDj');
 demoBar('<a href="index.html">דף האורחים</a> ·');
 let songs = [];
 let open = true;
