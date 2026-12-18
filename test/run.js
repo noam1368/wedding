@@ -28,7 +28,9 @@ test('setup creates sheets, keys and folders', () => {
   const w = world();
   const names = w.ctx.GasMock.state().sheets.map(s => s.name);
   for (const n of ['אורחים', 'שירים', 'קולות', 'מגנטים', 'תמונות', 'שגיאות', 'קישורים']) assert.ok(names.includes(n), n);
-  for (const k of ['DJ_KEY', 'PHOTO_KEY', 'ADMIN_KEY', 'FOLDER_COUPLE', 'FOLDER_MAGNETS', 'FOLDER_TEST', 'ROOT_FOLDER']) assert.ok(w.prop(k), k);
+  for (const k of ['DJ_KEY', 'PHOTO_KEY', 'ADMIN_KEY', 'FOLDER_COUPLE', 'FOLDER_MAGNETS', 'FOLDER_PRINTED', 'FOLDER_MAGNETS_ROOT', 'FOLDER_TEST', 'ROOT_FOLDER']) assert.ok(w.prop(k), k);
+  const files = w.ctx.GasMock.state().files;
+  assert.strictEqual(JSON.stringify(files[w.prop('FOLDER_PRINTED')].parents), JSON.stringify([w.prop('FOLDER_MAGNETS_ROOT')]));
   const r = w.ok({ action: 'ping' });
   assert.strictEqual(r.setup, true);
   // running setup again keeps the same folders
@@ -191,7 +193,13 @@ test('magnets: 3 waiting per guest, fair queue, ready status, photographer', () 
   assert.strictEqual(ph.queue[2].thumb, thumb);
   let me = w.ok({ action: 'myStatus', ...g[1] });
   assert.deepStrictEqual(me.magnets.map(m => [m.s, m.pos]), [['waiting', 2]]);
-  w.ok({ action: 'phSet', key, id: d1, status: 'printed' });
+  const fileOf = id => w.ok({ action: 'phList', key }).queue.concat(w.ok({ action: 'phList', key }).printed).find(m => m.id === id).fileId;
+  const d1file = fileOf(d1);
+  const parentOf = f => JSON.stringify(w.ctx.GasMock.state().files[f].parents);
+  assert.strictEqual(parentOf(d1file), JSON.stringify([w.prop('FOLDER_MAGNETS')]));
+  assert.strictEqual(w.ok({ action: 'phSet', key, id: d1, status: 'printed' }).moved, true);
+  assert.strictEqual(parentOf(d1file), JSON.stringify([w.prop('FOLDER_PRINTED')]), 'printed magnet moves to the printed folder');
+  assert.strictEqual(w.ok({ action: 'phSet', key, id: d1, status: 'printed' }).moved, true, 'marking twice is fine');
   w.ok({ action: 'phSet', key, id: y1, status: 'printed' });
   me = w.ok({ action: 'myStatus', ...g[1] });
   assert.deepStrictEqual(me.magnets.map(m => [m.s, m.pos]), [['printed', 0]]);
@@ -204,6 +212,7 @@ test('magnets: 3 waiting per guest, fair queue, ready status, photographer', () 
   assert.deepStrictEqual(ph.printed.map(m => m.id).sort(), [d1, y1].sort());
   w.ok({ action: 'phSet', key, id: d1, status: 'waiting' });
   assert.strictEqual(w.ok({ action: 'phList', key }).queue[0].id, d1);
+  assert.strictEqual(parentOf(d1file), JSON.stringify([w.prop('FOLDER_MAGNETS')]), 'and back when returned to the queue');
   w.err({ action: 'phList', key: 'bad' }, 'auth');
   w.ok({ action: 'phOpen', key, open: false });
   w.err({ action: 'startUpload', ...g[1], kind: 'magnet', name: 'x.jpg', size: 10, mime: 'image/jpeg' }, 'magnets_closed');

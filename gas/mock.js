@@ -172,6 +172,16 @@
         return resp(200, JSON.stringify({ id: f.id }));
       }
       const one = /^files\/([^?]+)/.exec(path);
+      if (method === 'patch' && one) {
+        const f = S.files[decodeURIComponent(one[1])];
+        if (!f) return resp(404, '{"error":"notFound"}');
+        const q = k => decodeURIComponent((new RegExp('[?&]' + k + '=([^&]*)').exec(path) || [])[1] || '');
+        const add = q('addParents').split(',').filter(Boolean);
+        const rem = q('removeParents').split(',').filter(Boolean);
+        if (rem.some(id => f.parents.indexOf(id) < 0)) return resp(400, '{"error":"notAParent"}');
+        f.parents = f.parents.filter(id => rem.indexOf(id) < 0).concat(add.filter(id => f.parents.indexOf(id) < 0));
+        return resp(200, JSON.stringify(pick(f)));
+      }
       if (method === 'get' && one) {
         const f = S.files[decodeURIComponent(one[1])];
         return f ? resp(200, JSON.stringify(pick(f))) : resp(404, '{"error":"notFound"}');

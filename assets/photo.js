@@ -53,7 +53,8 @@ function render() {
     '<a class="btn small" href="' + view(m.fileId) + '" target="_blank" rel="noopener">פתיחה</a>' +
     '<button type="button" class="btn small" data-set="waiting" data-id="' + esc(m.id) + '">החזרה לתור</button></div>').join('') || '<p class="empty">עוד לא הודפסו מגנטים.</p>';
   const f = $('#folder');
-  if (data.folder) f.href = 'https://drive.google.com/drive/folders/' + encodeURIComponent(data.folder); else f.classList.add('hidden');
+  if (data.folder) { f.href = 'https://drive.google.com/drive/folders/' + encodeURIComponent(data.folder); f.textContent = 'התיקייה "להדפסה"'; }
+  else f.classList.add('hidden');
   const b = $('#openBtn');
   b.textContent = data.open ? 'מקבלים תמונות' : 'לא מקבלים תמונות';
   b.classList.toggle('closed', !data.open);

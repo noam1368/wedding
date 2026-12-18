@@ -391,6 +391,7 @@ function createSession(fileName, mime, size, folderId, who, origin) {
 }
 
 function kindByFolder(parents) {
+  if ((parents || []).indexOf(prop('FOLDER_PRINTED')) >= 0) return 'magnet';
   const ks = Object.keys(KINDS);
   for (let i = 0; i < ks.length; i++) {
     if ((parents || []).indexOf(prop(KINDS[ks[i]])) >= 0) return ks[i];
@@ -593,13 +594,33 @@ function phList(p) {
 function phSet(p) {
   phAuth(p);
   const st = ['waiting', 'printed'].indexOf(p.status) >= 0 ? p.status : fail('bad_status', 'מצב לא מוכר');
-  return locked(() => {
-    const m = rows('magnets').find(x => x.id === p.id) || fail('no_magnet', 'המגנט לא נמצא');
-    m.status = st;
-    m.printedAt = st === 'printed' ? nowIso() : '';
-    setRow('magnets', m);
-    return { status: st };
+  const m = locked(() => {
+    const row = rows('magnets').find(x => x.id === p.id) || fail('no_magnet', 'המגנט לא נמצא');
+    row.status = st;
+    row.printedAt = st === 'printed' ? nowIso() : '';
+    setRow('magnets', row);
+    return row;
   });
+  return { status: st, moved: moveMagnet(m.fileId, st) };
+}
+
+// מגנט שהודפס עובר לתיקייה "הודפסו", כך שבתיקייה "להדפסה" נשאר רק מה שמחכה.
+// זו רק החלפת תיקייה ב-Drive: הקובץ לא מועתק ולא יורד מחדש.
+function moveMagnet(fileId, status) {
+  const to = prop(status === 'printed' ? 'FOLDER_PRINTED' : 'FOLDER_MAGNETS');
+  if (!to || !fileId) return false;
+  try {
+    const f = driveGet(fileId);
+    if (!f) return false;
+    const parents = f.parents || [];
+    if (parents.length === 1 && parents[0] === to) return true;
+    drive('patch', 'files/' + encodeURIComponent(fileId) + '?addParents=' + to +
+      '&removeParents=' + parents.filter(x => x !== to).join(',') + '&fields=id,parents', {});
+    return true;
+  } catch (e) {
+    logError('moveMagnet', '', e); // הסימון בטבלה כבר נשמר, ההעברה לא קריטית
+    return false;
+  }
 }
 
 function phOpen(p) {
@@ -651,7 +672,9 @@ function setup() {
 
   const root = ensureFolder('ROOT_FOLDER', 'חתונה – נועם ומוריאל', null);
   ensureFolder('FOLDER_COUPLE', 'תמונות לזוג', root);
-  ensureFolder('FOLDER_MAGNETS', 'מגנטים', root);
+  const mags = ensureFolder('FOLDER_MAGNETS_ROOT', 'מגנטים', root);
+  ensureFolder('FOLDER_MAGNETS', 'להדפסה', mags);
+  ensureFolder('FOLDER_PRINTED', 'הודפסו', mags);
   ensureFolder('FOLDER_BLESSINGS', 'ברכות', root);
   ensureFolder('FOLDER_TEST', 'בדיקות', root);
   writeLinks();
@@ -685,7 +708,9 @@ function writeLinks() {
     ['דף הבדיקות', CFG.SITE + 'test.html#' + prop('ADMIN_KEY'), 'רק לנועם'],
     ['תיקייה ראשית ב-Drive', folderUrl('ROOT_FOLDER'), 'נועם ומוריאל'],
     ['תמונות לזוג', folderUrl('FOLDER_COUPLE'), 'נועם ומוריאל'],
-    ['מגנטים', folderUrl('FOLDER_MAGNETS'), 'לשתף עם הצלם'],
+    ['מגנטים (שתי התיקיות)', folderUrl('FOLDER_MAGNETS_ROOT'), 'לשתף עם הצלם'],
+    ['מגנטים להדפסה', folderUrl('FOLDER_MAGNETS'), 'הצלם'],
+    ['מגנטים שהודפסו', folderUrl('FOLDER_PRINTED'), 'הצלם'],
     ['ברכות', folderUrl('FOLDER_BLESSINGS'), 'נועם ומוריאל'],
     ['בדיקות', folderUrl('FOLDER_TEST'), 'נועם'],
   ];
