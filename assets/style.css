@@ -15,6 +15,7 @@
   --ok-bg: #dff2e5; --ok: #23824a;
   --no-bg: #fbe4e1; --no: #bd3f37;
   --wait-bg: #eceee9; --wait: #6b746e;
+  --heart: #cf3a68; --heart-bg: #fde7ee; --heart-line: #f2b3c6;
   --shadow: 0 1px 2px rgba(20, 40, 28, .06), 0 6px 18px rgba(20, 40, 28, .07);
   --r: 16px;
 }
@@ -35,6 +36,7 @@
     --ok-bg: #163322; --ok: #7bd8a0;
     --no-bg: #3a1d1b; --no: #f19188;
     --wait-bg: #202923; --wait: #a7b2aa;
+    --heart: #ff86ab; --heart-bg: #3a1b27; --heart-line: #6d3149;
     --shadow: none;
   }
 }
@@ -126,3 +128,13 @@ label.field > span { display: block; font-weight: 700; margin-bottom: 4px; }
 .thumb { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; background: var(--soft); flex: none; display: grid; place-items: center; color: var(--muted); }
 .thumb svg { width: 24px; height: 24px; }
 .empty { text-align: center; color: var(--muted); padding: 22px 8px; }
+
+/* heart (instead of +1) */
+.heart { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; min-width: 66px; min-height: 42px; padding: 4px 12px;
+  border-radius: 999px; border: 1.5px solid var(--line); background: var(--card); color: var(--muted); font-weight: 800; font-size: 16px; cursor: pointer; }
+.heart svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
+.heart .n { color: var(--ink); font-variant-numeric: tabular-nums; }
+.heart.on { color: var(--heart); border-color: var(--heart-line); background: var(--heart-bg); }
+.heart.on svg { fill: currentColor; }
+.heart[disabled] { cursor: default; }
+.st-rejected .heart { opacity: .45; }

@@ -9,7 +9,7 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-18.1';
+const VERSION = '2026-12-18.2';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
@@ -19,6 +19,8 @@ const CFG = {
   MAX_OPEN_SONGS: 3,      // בקשות שירים של אורח שעוד לא טופלו
   MAX_FILE_MB: 40,
   CHUNK: 1572864,         // 1.5MB, כפולה של 256KB כמו ש-Drive דורש
+  DL_CHUNK: 3145728,      // הורדה לצלם: 3MB בכל בקשה
+  THUMBS_PER_CALL: 4,     // תמונות מוקטנות שהשרת מכין בכל רענון של מסך הצלם
   LIST_CACHE_SEC: 6,
 };
 
@@ -84,7 +86,7 @@ function respond(obj) {
 const ACTIONS = {
   ping, register, songs: songsList, addSong, vote,
   startUpload, uploadChunk, finishUpload, myStatus,
-  djList, djSet, djOpen, phList, phSet, phOpen, stats,
+  djList, djSet, djOpen, phList, phSet, phOpen, phFile, stats,
 };
 
 function route(p) {
@@ -305,7 +307,7 @@ function addSong(p) {
       addRow('votes', { songId: s.id, guestId: g.id, createdAt: nowIso() });
     }
     cacheDel('songs');
-    return { songId: s.id, existed, status: s.status || 'pending' };
+    return { songId: s.id, existed, own: s.guestId === g.id, status: s.status || 'pending' };
   });
 }
 
@@ -313,7 +315,8 @@ function vote(p) {
   const g = auth(p);
   const on = !(p.on === false || p.on === 'false' || p.on === 0);
   return locked(() => {
-    if (!rows('songs').some(s => s.id === p.songId)) fail('no_song', 'השיר לא נמצא');
+    const song = rows('songs').find(s => s.id === p.songId) || fail('no_song', 'השיר לא נמצא');
+    if (song.guestId === g.id) fail('own_song', 'זה השיר שביקשת. הלב שלך כבר נספר.');
     const mine = rows('votes').filter(v => v.songId === p.songId && v.guestId === g.id);
     if (on && !mine.length) addRow('votes', { songId: p.songId, guestId: g.id, createdAt: nowIso() });
     if (!on && mine.length) {
@@ -576,6 +579,16 @@ function phList(p) {
   const need = queue.filter(m => !known[m.id]).slice(0, 40).map(m => 'th_' + m.id);
   let thumbs = {};
   if (need.length) { try { thumbs = CacheService.getScriptCache().getAll(need) || {}; } catch (e) { thumbs = {}; } }
+  // אם אין תמונה מוקטנת מהאורח, מכינים אחת מ-Drive (כמה בכל רענון, כדי שהמסך יישאר מהיר)
+  let made = 0;
+  queue.forEach(m => {
+    if (known[m.id] || thumbs['th_' + m.id] || made >= CFG.THUMBS_PER_CALL || cacheGet('thno_' + m.id)) return;
+    made++;
+    let t = '';
+    try { t = driveThumb(m.fileId); } catch (e) { t = ''; }
+    if (t) { cachePut('th_' + m.id, t, 21600); thumbs['th_' + m.id] = JSON.stringify(t); }
+    else cachePut('thno_' + m.id, 1, 60); // Drive עוד מכין את התמונה, ננסה שוב בעוד דקה
+  });
   const item = m => ({ id: m.id, name: m.guestName, fileId: m.fileId, fileName: m.fileName, at: m.createdAt, printedAt: m.printedAt, s: m.status });
   return {
     open: prop('MAGNETS_OPEN') !== '0',
@@ -591,17 +604,69 @@ function phList(p) {
   };
 }
 
+// מסמן מגנט אחד (id) או כמה (ids) כמודפסים או מחזיר אותם לתור.
 function phSet(p) {
   phAuth(p);
   const st = ['waiting', 'printed'].indexOf(p.status) >= 0 ? p.status : fail('bad_status', 'מצב לא מוכר');
-  const m = locked(() => {
-    const row = rows('magnets').find(x => x.id === p.id) || fail('no_magnet', 'המגנט לא נמצא');
-    row.status = st;
-    row.printedAt = st === 'printed' ? nowIso() : '';
-    setRow('magnets', row);
-    return row;
+  const ids = (Array.isArray(p.ids) ? p.ids : [p.id]).map(String).slice(0, 200);
+  const changed = locked(() => {
+    const all = rows('magnets');
+    const out = [];
+    ids.forEach(id => {
+      const row = all.find(x => x.id === id);
+      if (!row) return;
+      if (row.status !== st) {
+        row.status = st;
+        row.printedAt = st === 'printed' ? nowIso() : '';
+        setRow('magnets', row);
+      }
+      out.push(row);
+    });
+    if (!out.length) fail('no_magnet', 'המגנט לא נמצא');
+    return out;
   });
-  return { status: st, moved: moveMagnet(m.fileId, st) };
+  let moved = 0;
+  changed.forEach(m => { if (moveMagnet(m.fileId, st)) moved++; });
+  return { status: st, count: changed.length, moved: moved === changed.length, movedCount: moved };
+}
+
+// הקובץ המקורי בשביל הצלם, בחתיכות. ככה הוא מוריד בלי להיות מחובר ל-Google.
+function phFile(p) {
+  phAuth(p);
+  const m = rows('magnets').find(x => x.id === p.id) || fail('no_magnet', 'המגנט לא נמצא');
+  const offset = Math.max(0, Math.floor(Number(p.offset) || 0));
+  const res = UrlFetchApp.fetch(DRIVE_URL + 'files/' + encodeURIComponent(m.fileId) + '?alt=media', {
+    headers: { Authorization: 'Bearer ' + driveToken(), Range: 'bytes=' + offset + '-' + (offset + CFG.DL_CHUNK - 1) },
+    muteHttpExceptions: true,
+  });
+  const code = res.getResponseCode();
+  if (code === 404) fail('no_file', 'הקובץ לא נמצא ב-Drive');
+  if (code !== 200 && code !== 206) fail('drive_error', 'Drive ' + code + ': ' + res.getContentText().slice(0, 200));
+  let bytes = res.getContent();
+  let total;
+  if (code === 206) {
+    total = Number(String(hdr(res, 'Content-Range') || '').split('/')[1]) || offset + bytes.length;
+  } else {
+    total = bytes.length; // Drive החזיר את כל הקובץ
+    bytes = bytes.slice(offset, offset + CFG.DL_CHUNK);
+  }
+  return {
+    name: m.fileName, mime: MIME_BY_EXT[fileExt(m.fileName, '')] || 'application/octet-stream',
+    total, offset, size: bytes.length, data: Utilities.base64Encode(bytes),
+  };
+}
+
+// תמונה מוקטנת מ-Drive, כשאין את זו שהטלפון של האורח שלח.
+function driveThumb(fileId) {
+  const f = drive('get', 'files/' + encodeURIComponent(fileId) + '?fields=thumbnailLink');
+  if (!f || !f.thumbnailLink) return '';
+  const res = UrlFetchApp.fetch(String(f.thumbnailLink).replace(/=s\d+$/, '=s320'), {
+    headers: { Authorization: 'Bearer ' + driveToken() }, muteHttpExceptions: true,
+  });
+  if (res.getResponseCode() !== 200) return '';
+  const type = String(hdr(res, 'Content-Type') || 'image/jpeg').split(';')[0];
+  const b64 = Utilities.base64Encode(res.getContent());
+  return /^image\//.test(type) && b64.length < 90000 ? 'data:' + type + ';base64,' + b64 : '';
 }
 
 // מגנט שהודפס עובר לתיקייה "הודפסו", כך שבתיקייה "להדפסה" נשאר רק מה שמחכה.
@@ -708,7 +773,7 @@ function writeLinks() {
     ['דף הבדיקות', CFG.SITE + 'test.html#' + prop('ADMIN_KEY'), 'רק לנועם'],
     ['תיקייה ראשית ב-Drive', folderUrl('ROOT_FOLDER'), 'נועם ומוריאל'],
     ['תמונות לזוג', folderUrl('FOLDER_COUPLE'), 'נועם ומוריאל'],
-    ['מגנטים (שתי התיקיות)', folderUrl('FOLDER_MAGNETS_ROOT'), 'לשתף עם הצלם'],
+    ['מגנטים (שתי התיקיות)', folderUrl('FOLDER_MAGNETS_ROOT'), 'לא חובה: גיבוי לצלם, אם המסך שלו לא עובד'],
     ['מגנטים להדפסה', folderUrl('FOLDER_MAGNETS'), 'הצלם'],
     ['מגנטים שהודפסו', folderUrl('FOLDER_PRINTED'), 'הצלם'],
     ['ברכות', folderUrl('FOLDER_BLESSINGS'), 'נועם ומוריאל'],

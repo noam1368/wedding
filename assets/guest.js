@@ -2,7 +2,7 @@ import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
 } from './core.js';
 
-const P1 = '\u202A+1\u202C'; // "+1" that stays "+1" inside Hebrew text
+const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לזוג', magnet: 'מגנט למזכרת', songs: 'בקשת שיר' };
 const VIEWS = ['home', 'photos', 'magnet', 'songs'];
 let stopPoll = null;
@@ -283,7 +283,6 @@ let songs = [];
 let songsOpen = true;
 let maxOpen = 3;
 const ORDER = { approved: 0, pending: 0, rejected: 1 };
-const ST_TEXT = { approved: 'ה-DJ אישר ✓', rejected: 'לא הפעם', pending: '' };
 
 async function loadSongs() {
   try {
@@ -298,13 +297,19 @@ async function loadSongs() {
 
 const meId = () => (guest() || {}).guestId;
 
+// One line: picture, song · singer, the DJ's decision, heart with the count.
+// The guest who asked for a song already counts in it, so their heart is shown full and cannot be changed.
 function songHtml(s, me) {
+  const own = !!me && s.g === me;
   const on = s.vs.includes(me);
   const art = s.art ? '<img class="thumb" alt="" loading="lazy" src="' + esc(s.art) + '">' : '<span class="thumb"><svg><use href="#i-note"/></svg></span>';
-  const em = ST_TEXT[s.s] ? '<em>' + ST_TEXT[s.s] + '</em>' : '';
-  return '<li class="song st-' + s.s + '">' + art + '<div class="meta"><b>' + esc(s.t) + '</b>' + (s.a ? '<span>' + esc(s.a) + '</span>' : '') + em + '</div>' +
-    '<button type="button" class="vote' + (on ? ' on' : '') + '" data-vote="' + esc(s.id) + '" aria-pressed="' + on + '"' + (s.s === 'rejected' ? ' disabled' : '') +
-    ' aria-label="תנו +1 לשיר ' + esc(s.t) + '"><span>' + P1 + '</span><span class="n">' + s.vs.length + '</span></button></li>';
+  const em = s.s === 'approved' ? '<em class="ok">אושר ✓</em>' : s.s === 'rejected' ? '<em class="no">לא הפעם</em>' : own ? '<em class="me">ביקשת</em>' : '';
+  const label = own ? 'השיר שביקשת, הלב שלך כבר נספר' : on ? 'הורדת הלב מהשיר ' + esc(s.t) : 'לב לשיר ' + esc(s.t);
+  return '<li class="song st-' + s.s + (own ? ' mine' : '') + '">' + art +
+    '<div class="meta"><b dir="auto">' + esc(s.t) + '</b>' + (s.a ? '<i class="dot">·</i><span dir="auto">' + esc(s.a) + '</span>' : '') + em + '</div>' +
+    '<button type="button" class="heart' + (on ? ' on' : '') + '" data-vote="' + esc(s.id) + '" aria-pressed="' + on + '"' +
+    (s.s === 'rejected' || own ? ' disabled' : '') + ' aria-label="' + label + '" title="' + label + '">' + HEART +
+    '<span class="n">' + s.vs.length + '</span></button></li>';
 }
 
 function renderSongs() {
@@ -314,13 +319,13 @@ function renderSongs() {
   $('#songsClosed').classList.toggle('hidden', songsOpen);
   const mine = me ? songs.filter(s => s.g === me && s.s === 'pending').length : 0;
   const left = Math.max(0, maxOpen - mine);
-  $('#songLeft').textContent = me ? (left ? 'אפשר לבקש עוד ' + left + ' ' + (left === 1 ? 'שיר' : 'שירים') + ' כרגע.' : 'כל הבקשות שלך מחכות ל-DJ. אפשר לתת ' + P1 + ' לשירים אחרים.') : '';
+  $('#songLeft').textContent = me ? (left ? 'אפשר לבקש עוד ' + left + ' ' + (left === 1 ? 'שיר' : 'שירים') + ' כרגע.' : 'כל הבקשות שלך מחכות ל-DJ. בינתיים אפשר לתת לב לשירים אחרים.') : '';
 }
 
 async function toggleVote(id) {
   if (!needGuest()) return;
   const s = songs.find(x => x.id === id);
-  if (!s) return;
+  if (!s || s.g === meId()) return;
   const me = meId();
   const on = !s.vs.includes(me);
   s.vs = on ? s.vs.concat(me) : s.vs.filter(x => x !== me);
@@ -377,7 +382,7 @@ function renderResults() {
   if (found && found.length) {
     h += '<ul class="rows">' + found.map((r, i) => {
       const art = r.art ? '<img class="thumb" alt="" src="' + esc(r.art) + '">' : '<span class="thumb"><svg><use href="#i-note"/></svg></span>';
-      return '<li><button type="button" class="song pickrow" data-pick="' + i + '">' + art + '<span class="meta"><b>' + esc(r.t) + '</b><span>' + esc(r.a) + '</span></span><span class="btn small primary">לבקש</span></button></li>';
+      return '<li><button type="button" class="song pickrow" data-pick="' + i + '">' + art + '<span class="meta"><b dir="auto">' + esc(r.t) + '</b>' + (r.a ? '<i class="dot">·</i><span dir="auto">' + esc(r.a) + '</span>' : '') + '</span><span class="btn small primary">לבקש</span></button></li>';
     }).join('') + '</ul>';
   }
   h += '</div><div class="res stack"><button type="button" class="btn block multi" data-free="1">לשלוח כמו שכתבתי: ״' + esc(q) + '״</button>' +
@@ -400,7 +405,7 @@ async function requestSong(r) {
   requesting = true;
   try {
     const out = await api('addSong', { ...creds(), title: r.t, artist: r.a, itunesId: r.id, art: r.art });
-    if (out.existed) toast(out.status === 'rejected' ? 'השיר הזה כבר ברשימה, וה-DJ החליט לא לנגן אותו' : 'השיר כבר ברשימה. הוספנו לו את ה-' + P1 + ' שלך', 'ok');
+    if (out.existed) toast(out.own ? 'כבר ביקשת את השיר הזה' : out.status === 'rejected' ? 'השיר הזה כבר ברשימה, וה-DJ החליט לא לנגן אותו' : 'השיר כבר ברשימה. הוספנו לו לב ממך', 'ok');
     else toast('הבקשה נשלחה ל-DJ!', 'ok');
     results = null; renderResults();
     $('#songQ').value = '';

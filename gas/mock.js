@@ -102,9 +102,10 @@
 
   // ---- Drive over UrlFetchApp ---------------------------------------------
 
-  function resp(code, text, headers) {
+  function resp(code, text, headers, bytes) {
     return {
       getResponseCode: () => code,
+      getContent: () => bytes || [],
       getContentText: () => text || '',
       getHeaders: () => headers || {},
       getAllHeaders: () => headers || {},
@@ -151,6 +152,10 @@
       return resp(200, '', { Location: 'https://mock.upload/session/' + id });
     }
 
+    if (url.indexOf('https://mock.thumb/') === 0) {
+      return resp(200, '', { 'Content-Type': 'image/jpeg' }, [255, 216, 255, 224, 0, 16, 74, 70, 73, 70]);
+    }
+
     if (url.indexOf('https://mock.upload/session/') === 0 && method === 'put') {
       const id = url.split('/').pop();
       const ses = S.sessions[id];
@@ -172,6 +177,21 @@
         return resp(200, JSON.stringify({ id: f.id }));
       }
       const one = /^files\/([^?]+)/.exec(path);
+      if (method === 'get' && one && /[?&]alt=media/.test(path)) {
+        const f = S.files[decodeURIComponent(one[1])];
+        if (!f) return resp(404, '{"error":"notFound"}');
+        const total = Number(f.size) || 0;
+        const r = /bytes=(\d+)-(\d+)/.exec(header(headers, 'Range') || '');
+        const start = r ? Number(r[1]) : 0;
+        const end = Math.min(total - 1, r ? Number(r[2]) : total - 1);
+        const bytes = [];
+        for (let i = start; i <= end; i++) bytes.push(i % 251);
+        return resp(206, '', { 'Content-Range': 'bytes ' + start + '-' + end + '/' + total }, bytes);
+      }
+      if (method === 'get' && one && /fields=thumbnailLink/.test(path)) {
+        const f = S.files[decodeURIComponent(one[1])];
+        return resp(200, JSON.stringify(f && Mock.thumbs ? { thumbnailLink: 'https://mock.thumb/' + f.id + '=s220' } : {}));
+      }
       if (method === 'patch' && one) {
         const f = S.files[decodeURIComponent(one[1])];
         if (!f) return resp(404, '{"error":"notFound"}');
@@ -224,6 +244,7 @@
 
   const Mock = {
     failNext: null,
+    thumbs: false, // tests turn this on; in the demo there are no thumbnails from "Drive"
     install(saved) {
       S = saved ? Object.assign(fresh(), saved) : fresh();
       root.SpreadsheetApp = {
@@ -266,6 +287,7 @@
       root.Utilities = {
         getUuid: () => (root.crypto && root.crypto.randomUUID ? root.crypto.randomUUID() : uid(8) + '-' + uid(4) + '-' + uid(4) + '-' + uid(4) + '-' + uid(12)),
         base64Decode: b64decode,
+        base64Encode: bytes => (typeof Buffer !== 'undefined' ? Buffer.from(bytes).toString('base64') : btoa(String.fromCharCode.apply(null, bytes))),
         formatDate,
         sleep() {},
       };

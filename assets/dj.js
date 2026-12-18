@@ -39,18 +39,24 @@ function sorted() {
   });
 }
 
+const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
+
+// One line per request: picture, song · singer, who asked and when, hearts, buttons.
 function row(s) {
   const isNew = !first && !seen.has(s.id);
+  const id = esc(s.id);
   const art = s.art ? '<img class="thumb" alt="" loading="lazy" src="' + esc(s.art) + '">' : '<span class="thumb"><svg><use href="#i-note"/></svg></span>';
   const acts = s.s === 'pending'
-    ? '<button type="button" class="yes" data-set="approved" data-id="' + esc(s.id) + '">✓ אישור</button><button type="button" class="no" data-set="rejected" data-id="' + esc(s.id) + '">✗ דחייה</button>'
-    : '<button type="button" data-set="pending" data-id="' + esc(s.id) + '">↺ החזרה לממתינים</button>';
-  const voters = showVoters.has(s.id) ? '<div class="voters">נתנו \u202A+1\u202C: ' + esc(s.voters.join(', ') || '—') + '</div>' : '';
+    ? '<button type="button" class="yes" data-set="approved" data-id="' + id + '" aria-label="אישור">✓<span class="t"> אישור</span></button>' +
+      '<button type="button" class="no" data-set="rejected" data-id="' + id + '" aria-label="דחייה">✗<span class="t"> דחייה</span></button>'
+    : '<button type="button" data-set="pending" data-id="' + id + '" aria-label="החזרה לממתינים">↺<span class="t"> החזרה</span></button>';
+  const voters = showVoters.has(s.id) ? '<div class="voters">נתנו לב: ' + esc(s.voters.join(', ') || '—') + '</div>' : '';
   return '<div class="req st-' + s.s + '">' + art +
-    '<div class="meta"><b>' + esc(s.t) + (isNew ? '<span class="new">חדש</span>' : '') + '</b>' + (s.a ? '<span>' + esc(s.a) + '</span>' : '') + '</div>' +
-    '<button type="button" class="votes" data-voters="' + esc(s.id) + '" aria-label="מי נתן +1"><b>' + s.voters.length + '</b><small>\u202A+1\u202C</small></button>' +
-    '<div class="who">ביקש/ה: ' + esc(s.by) + ' · ' + time(s.at) + '</div>' + voters +
-    '<div class="acts">' + acts + '</div></div>';
+    '<div class="meta"><b dir="auto">' + esc(s.t) + '</b>' + (s.a ? '<i class="dot">·</i><span class="a" dir="auto">' + esc(s.a) + '</span>' : '') +
+    '<span class="who"><span class="lbl">ביקש/ה: </span>' + esc(s.by) + ' · ' + time(s.at) + '</span></div>' +
+    (isNew ? '<span class="new">חדש</span>' : '') +
+    '<button type="button" class="heart on" data-voters="' + id + '" aria-label="מי נתן לב">' + HEART + '<span class="n">' + s.voters.length + '</span></button>' +
+    '<div class="acts">' + acts + '</div>' + voters + '</div>';
 }
 
 function render() {
@@ -95,6 +101,6 @@ $('#openBtn').addEventListener('click', async () => {
   try {
     await api('djOpen', { key, open: want });
     open = want; render();
-    toast(want ? 'האורחים יכולים לבקש שירים' : 'הבקשות נסגרו. אפשר עדיין לתת \u202A+1\u202C', 'ok');
+    toast(want ? 'האורחים יכולים לבקש שירים' : 'הבקשות נסגרו. האורחים עדיין יכולים לתת לב', 'ok');
   } catch (err) { toast(err.message, 'err'); }
 });

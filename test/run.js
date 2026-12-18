@@ -218,6 +218,53 @@ test('magnets: 3 waiting per guest, fair queue, ready status, photographer', () 
   w.err({ action: 'startUpload', ...g[1], kind: 'magnet', name: 'x.jpg', size: 10, mime: 'image/jpeg' }, 'magnets_closed');
 });
 
+test('hearts: the requester cannot heart or un-heart their own song', () => {
+  const w = world();
+  const a = w.ok({ action: 'register', name: 'דנה', phone: '0521111111' });
+  const b = w.ok({ action: 'register', name: 'יוסי', phone: '0522222222' });
+  const s = w.ok({ action: 'addSong', guestId: a.guestId, token: a.token, title: 'שמש' });
+  w.err({ action: 'vote', guestId: a.guestId, token: a.token, songId: s.songId, on: false }, 'own_song');
+  w.err({ action: 'vote', guestId: a.guestId, token: a.token, songId: s.songId, on: true }, 'own_song');
+  w.ok({ action: 'vote', guestId: b.guestId, token: b.token, songId: s.songId, on: true });
+  const list = w.ok({ action: 'songs' });
+  assert.strictEqual(list.songs[0].vs.length, 2, 'the requester counts once, plus one heart');
+  assert.strictEqual(list.songs[0].g, a.guestId);
+});
+
+test('photographer: batch printed, full file in chunks, thumbnails from Drive', () => {
+  const w = world();
+  const key = w.prop('PHOTO_KEY');
+  const g = ['דנה', 'יוסי'].map((n, i) => { const r = w.ok({ action: 'register', name: n, phone: '052000000' + i }); return { guestId: r.guestId, token: r.token }; });
+  const st = w.ok({ action: 'startUpload', ...g[0], kind: 'magnet', name: 'big.jpg', size: 5000000, mime: 'image/jpeg' });
+  const f = w.ctx.GasMock.completeSession(st.sessionUrl);
+  const big = w.ok({ action: 'finishUpload', ...g[0], uploadId: st.uploadId, fileId: f.id }).id; // no thumb from the phone
+  const small = directUpload(w, g[1], 'magnet').id;
+  // full file: two chunks, right total, bytes as Drive has them
+  let r = w.ok({ action: 'phFile', key, id: big, offset: 0 });
+  assert.deepStrictEqual([r.total, r.size, r.mime], [5000000, 3145728, 'image/jpeg']);
+  assert.ok(r.name.endsWith('.jpg'));
+  const first = Buffer.from(r.data, 'base64');
+  assert.strictEqual(first.length, 3145728);
+  assert.strictEqual(first[300], 300 % 251);
+  r = w.ok({ action: 'phFile', key, id: big, offset: 3145728 });
+  assert.strictEqual(r.size, 5000000 - 3145728);
+  w.err({ action: 'phFile', key: 'bad', id: big }, 'auth');
+  w.err({ action: 'phFile', key, id: 'nope' }, 'no_magnet');
+  // thumbnails: none from Drive yet, then Drive has one
+  let q = w.ok({ action: 'phList', key }).queue;
+  assert.strictEqual(q.find(m => m.id === big).thumb, undefined);
+  w.ctx.GasMock.thumbs = true;
+  vm.runInContext("CacheService.getScriptCache().remove('thno_" + big + "')", w.ctx);
+  q = w.ok({ action: 'phList', key }).queue;
+  assert.ok(String(q.find(m => m.id === big).thumb).startsWith('data:image/jpeg;base64,'), 'thumbnail made from Drive');
+  // batch printed
+  const out = w.ok({ action: 'phSet', key, ids: [big, small, 'nope'], status: 'printed' });
+  assert.deepStrictEqual([out.count, out.moved], [2, true]);
+  const ph = w.ok({ action: 'phList', key });
+  assert.deepStrictEqual([ph.queue.length, ph.printed.length], [0, 2]);
+  w.err({ action: 'phSet', key, ids: ['nope'], status: 'printed' }, 'no_magnet');
+});
+
 test('clearTestData forgets guests even if they are still in the cache', () => {
   const w = world();
   const a = w.ok({ action: 'register', name: 'דנה', phone: '0521111111' });
