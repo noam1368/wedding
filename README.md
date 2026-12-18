@@ -27,6 +27,7 @@
    - פותחים את `appsscript.json`, מוחקים הכול, ומדביקים את התוכן של [gas/appsscript.json](https://raw.githubusercontent.com/noam1368/wedding/main/gas/appsscript.json).
    - פותחים את `Code.gs`, מוחקים הכול, ומדביקים את התוכן של [gas/Code.js](https://raw.githubusercontent.com/noam1368/wedding/main/gas/Code.js).
    - שומרים (Ctrl+S).
+   - בצד ימין, ליד **שירותים**, לוחצים **+**, בוחרים **Drive API** (גרסה v3) ולוחצים **הוספה**. בלי זה ההתקנה נעצרת בשגיאה "Google Drive API has not been used".
 5. בסרגל העליון בוחרים את הפונקציה **setup** ולוחצים **הרצה**. Google תבקש אישור:
    - בוחרים את החשבון.
    - יופיע "Google לא אימתה את האפליקציה". זה צפוי בסקריפט פרטי: **מתקדם** ← **מעבר אל ... (לא בטוח)**.

@@ -1,7 +1,7 @@
 // הגדרות האתר. משנים כאן בלבד.
 export const CONFIG = {
   // הכתובת של הסקריפט ב-Google (מסתיימת ב-/exec). כל עוד היא ריקה, האתר עובד במצב הדגמה.
-  API: '',
+  API: 'https://script.google.com/macros/s/AKfycbw-VN5XFQdWlWisyMVtNGfDI526vC1vHiiH_03-Yubrn5uH59ENd2MD3MbTavOvjVBr/exec',
   // קישור למתנה (המערכת של רן). כל עוד הוא ריק, הכפתור מראה "בקרוב".
   PAY_URL: '',
   COUPLE: 'נועם ומוריאל',
