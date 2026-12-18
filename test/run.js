@@ -64,8 +64,13 @@ test('songs: dedupe by iTunes id and by name, one vote per guest', () => {
   assert.strictEqual(s2.songId, s1.songId);
   const s3 = w.ok({ action: 'addSong', ...B, title: '  תל-אביב ', artist: 'עומר  אדם' });
   assert.strictEqual(s3.songId, s1.songId, 'same name, no iTunes id');
+  const s3b = w.ok({ action: 'addSong', ...B, title: 'תל אביב', artist: '' });
+  assert.strictEqual(s3b.songId, s1.songId, 'same name, singer missing');
+  const other = w.ok({ action: 'addSong', ...B, title: 'תל אביב', artist: 'זמר אחר' });
+  assert.notStrictEqual(other.songId, s1.songId, 'same name, a different singer is a different song');
   let list = w.ok({ action: 'songs' });
-  assert.strictEqual(list.songs.length, 1);
+  assert.strictEqual(list.songs.length, 2);
+  assert.strictEqual(list.songs[0].i, '123');
   assert.deepStrictEqual(list.songs[0].vs.sort(), [a.guestId, b.guestId].sort());
   assert.ok(list.songs[0].art.startsWith('https://is1-ssl.mzstatic.com/'));
   // un-vote and vote again
@@ -75,6 +80,7 @@ test('songs: dedupe by iTunes id and by name, one vote per guest', () => {
   list = w.ok({ action: 'songs' });
   assert.strictEqual(list.songs[0].vs.length, 2);
   w.err({ action: 'vote', ...B, songId: 'nope', on: true }, 'no_song');
+  w.err({ action: 'vote', ...B, songId: other.songId, on: false }, 'own_song');
   // art from another host is dropped
   const s4 = w.ok({ action: 'addSong', ...A, title: 'שיר אחר', art: 'https://evil.example/x.jpg' });
   list = w.ok({ action: 'songs' });

@@ -276,7 +276,7 @@ function songsList() {
   const out = {
     open: prop('SONGS_OPEN') !== '0',
     max: CFG.MAX_OPEN_SONGS,
-    songs: rows('songs').map(s => ({ id: s.id, t: s.title, a: s.artist, art: s.art, s: s.status || 'pending', at: s.createdAt, g: s.guestId, vs: by[s.id] || [] })),
+    songs: rows('songs').map(s => ({ id: s.id, t: s.title, a: s.artist, art: s.art, i: s.itunesId, s: s.status || 'pending', at: s.createdAt, g: s.guestId, vs: by[s.id] || [] })),
   };
   cachePut('songs', out, CFG.LIST_CACHE_SEC);
   return out;
@@ -292,8 +292,12 @@ function addSong(p) {
   if (prop('SONGS_OPEN') === '0') fail('songs_closed', 'ה-DJ סגר את הבקשות לעכשיו');
   return locked(() => {
     const songs = rows('songs');
-    const key = songKey(title, artist);
-    let s = songs.find(x => (itunesId && x.itunesId === itunesId) || songKey(x.title, x.artist) === key);
+    // אותו שיר: אותו מזהה iTunes, או אותו שם שיר כשהזמר זהה או חסר באחד מהם
+    // (iTunes כותב לפעמים את הזמר באנגלית, והאורח בעברית)
+    const t = norm(title);
+    const a = norm(artist);
+    let s = songs.find(x => (itunesId && x.itunesId === itunesId) ||
+      (norm(x.title) === t && (norm(x.artist) === a || !a || !norm(x.artist))));
     const existed = !!s;
     if (!s) {
       const open = songs.filter(x => x.guestId === g.id && (x.status || 'pending') === 'pending').length;

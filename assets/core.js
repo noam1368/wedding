@@ -117,6 +117,8 @@ async function send(body, timeout) {
   if (DEMO) {
     await demo();
     await sleep(120 + Math.random() * 220);
+    // another tab (the DJ or photographer screen) may have changed the demo data meanwhile
+    try { const saved = JSON.parse(localStorage.getItem('w_demo_world') || 'null'); if (saved) GasMock.install(saved); } catch { /* keep what we have */ }
     const out = demoPost(body);
     saveDemo();
     return out;
@@ -240,6 +242,7 @@ export async function upload(file, kind, { onProgress, thumb } = {}) {
     mode = 'demo';
     for (let p = 0.15; p < 1; p += 0.2 + Math.random() * 0.2) { onProgress && onProgress(p); await sleep(140); }
     fileId = GasMock.completeSession(start.sessionUrl).id;
+    saveDemo();
   } else if (viaScript()) {
     mode = 'proxy';
     fileId = await putProxy(start, file, onProgress);

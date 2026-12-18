@@ -380,7 +380,11 @@ function renderResults() {
   }
   h += '<div class="res"><h4>' + (found === null ? 'מחפש…' : found.length ? 'בחרו את השיר' : failed ? 'החיפוש לא זמין כרגע' : 'לא מצאנו שירים כאלה') + '</h4>';
   if (found && found.length) {
+    // a result that is already on the list gets its heart instead of a second request
+    const onList = r => songs.find(s => (r.id && s.i === r.id) || normText(s.t) === normText(r.t));
     h += '<ul class="rows">' + found.map((r, i) => {
+      const ex = onList(r);
+      if (ex) return songHtml(ex, me);
       const art = r.art ? '<img class="thumb" alt="" src="' + esc(r.art) + '">' : '<span class="thumb"><svg><use href="#i-note"/></svg></span>';
       return '<li><button type="button" class="song pickrow" data-pick="' + i + '">' + art + '<span class="meta"><b dir="auto">' + esc(r.t) + '</b>' + (r.a ? '<i class="dot">·</i><span dir="auto">' + esc(r.a) + '</span>' : '') + '</span><span class="btn small primary">לבקש</span></button></li>';
     }).join('') + '</ul>';
