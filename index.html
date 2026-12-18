@@ -61,6 +61,7 @@
   #magPreview img { width: 100%; max-height: 60vh; object-fit: contain; border-radius: 12px; background: var(--soft); }
   .btnrow { display: flex; gap: 10px; flex-wrap: wrap; }
   .btnrow > .btn { flex: 1 1 140px; }
+  .btnrow > .btn.primary { flex-grow: 2; }
   .mag { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
   .mag.ready { background: var(--ok-bg); border-color: transparent; }
   .mag .thumb { width: 64px; height: 64px; }
@@ -78,6 +79,7 @@
   .st-rejected .meta em { color: var(--no); }
   .vote { display: inline-flex; align-items: center; gap: 6px; min-width: 76px; min-height: 44px; justify-content: center; padding: 6px 12px; border-radius: 999px;
     border: 1.5px solid var(--line); background: var(--card); font-weight: 800; font-size: 16px; cursor: pointer; }
+  .vote .n { font-variant-numeric: tabular-nums; }
   .vote.on { background: var(--green); border-color: var(--green); color: var(--on-green); }
   .vote[disabled] { opacity: .45; }
   .res h4 { margin: 4px 0 8px; font-size: 16px; }
@@ -121,7 +123,7 @@
     <nav class="tiles wrap" aria-label="מה אפשר לעשות">
       <a class="tile" href="#photos"><span class="ic"><svg><use href="#i-camera"/></svg></span><b>תמונות לזוג</b><small>שלחו לנו את מה שצילמתם</small></a>
       <a class="tile" href="#magnet"><span class="ic"><svg><use href="#i-magnet"/></svg></span><b>מגנט למזכרת</b><small>הצלם מדפיס את התמונה שלכם</small><span id="magBadge" class="badge hidden">מוכן!</span></a>
-      <a class="tile" href="#songs"><span class="ic"><svg><use href="#i-music"/></svg></span><b>בקשת שיר</b><small>בקשו מה-DJ או תנו +1</small></a>
+      <a class="tile" href="#songs"><span class="ic"><svg><use href="#i-music"/></svg></span><b>בקשת שיר</b><small>בקשו מה-DJ או תנו &#x202A;+1&#x202C;</small></a>
       <a class="tile soon" aria-disabled="true"><span class="ic"><svg><use href="#i-letter"/></svg></span><b>ברכה לזוג</b><small>בקרוב</small></a>
       <a class="tile wide" id="giftTile" target="_blank" rel="noopener"><span class="ic"><svg><use href="#i-gift"/></svg></span><span class="t"><b>מתנה לזוג</b><small id="giftSub">ביט, פייבוקס או העברה בנקאית</small></span></a>
     </nav>
@@ -183,7 +185,7 @@
         <h3>הבקשות של כולם</h3>
         <div class="legend"><span class="chip approved">אושר</span><span class="chip pending">ממתין</span><span class="chip rejected">נדחה</span></div>
       </div>
-      <p id="songsClosed" class="card hidden">ה-DJ סגר את הבקשות לעכשיו. אפשר עדיין לתת +1.</p>
+      <p id="songsClosed" class="card hidden">ה-DJ סגר את הבקשות לעכשיו. אפשר עדיין לתת &#x202A;+1&#x202C;.</p>
       <ul id="songList" class="rows"><li class="empty">טוען…</li></ul>
     </div>
   </section>

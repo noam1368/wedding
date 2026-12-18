@@ -1,7 +1,7 @@
 import { $, esc, api, upload, useGuest, itunes, thumbOf, toast, keyFromHash, demoBar, DEMO, CONFIG, mb, mimeOf } from './core.js';
 
 const key = keyFromHash();
-demoBar('המפתח בהדגמה הוא <code>#demo</code>.');
+demoBar('<a href="index.html">דף האורחים</a> ·');
 const lines = [];
 const log = s => { lines.push(s); $('#report').value = lines.join('\n'); };
 

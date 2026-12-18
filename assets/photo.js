@@ -1,7 +1,7 @@
 import { $, esc, api, toast, every, time, keyFromHash, demoBar, DEMO } from './core.js';
 
 const key = keyFromHash();
-demoBar('המפתח בהדגמה הוא <code>#demo</code>. בהדגמה ההורדה לא עובדת, כי אין קובץ אמיתי.');
+demoBar('<a href="index.html">דף האורחים</a> ·');
 const thumbs = new Map();
 let data = null;
 let lastIds = null;
@@ -36,7 +36,7 @@ function card(m, i) {
   const t = thumbs.get(m.id);
   const img = t ? '<img class="img" alt="" src="' + t + '">' : '<span class="img">בלי תצוגה מקדימה</span>';
   return '<div class="mcard' + (i === 0 ? ' next' : '') + '"><span class="pos">' + (i + 1) + '</span>' + img +
-    '<div class="mid"><b>' + esc(m.name) + '</b><span class="muted">' + time(m.at) + '</span><span class="small muted">' + esc(m.fileName) + '</span></div>' +
+    '<div class="mid"><b>' + esc(m.name) + '</b><span class="muted">נשלחה ב-' + time(m.at) + '</span></div>' +
     '<div class="acts"><a class="dl" href="' + dl(m.fileId) + '" target="_blank" rel="noopener">הורדה</a>' +
     '<button type="button" class="done" data-set="printed" data-id="' + esc(m.id) + '">הודפס ✓</button></div></div>';
 }

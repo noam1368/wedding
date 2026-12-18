@@ -329,7 +329,7 @@ export function demoBar(extra = '') {
   if (!DEMO) return;
   const bar = document.createElement('div');
   bar.className = 'demobar';
-  bar.innerHTML = '<b>מצב הדגמה.</b> הכול נשמר רק בדפדפן הזה ולא נשלח לשום מקום. ' + extra +
+  bar.innerHTML = '<b>מצב הדגמה:</b> שום דבר לא נשלח באמת. ' + extra +
     ' <button type="button" class="linkish" id="demoReset">איפוס</button>';
   document.body.prepend(bar);
   $('#demoReset').addEventListener('click', resetDemo);

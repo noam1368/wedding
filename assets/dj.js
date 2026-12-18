@@ -1,7 +1,7 @@
 import { $, esc, api, toast, every, time, keyFromHash, demoBar, normText } from './core.js';
 
 const key = keyFromHash();
-demoBar('המפתח בהדגמה הוא <code>#demo</code>.');
+demoBar('<a href="index.html">דף האורחים</a> ·');
 let songs = [];
 let open = true;
 let filter = 'pending';
@@ -45,10 +45,10 @@ function row(s) {
   const acts = s.s === 'pending'
     ? '<button type="button" class="yes" data-set="approved" data-id="' + esc(s.id) + '">✓ אישור</button><button type="button" class="no" data-set="rejected" data-id="' + esc(s.id) + '">✗ דחייה</button>'
     : '<button type="button" data-set="pending" data-id="' + esc(s.id) + '">↺ החזרה לממתינים</button>';
-  const voters = showVoters.has(s.id) ? '<div class="voters">נתנו +1: ' + esc(s.voters.join(', ') || '—') + '</div>' : '';
+  const voters = showVoters.has(s.id) ? '<div class="voters">נתנו \u202A+1\u202C: ' + esc(s.voters.join(', ') || '—') + '</div>' : '';
   return '<div class="req st-' + s.s + '">' + art +
     '<div class="meta"><b>' + esc(s.t) + (isNew ? '<span class="new">חדש</span>' : '') + '</b>' + (s.a ? '<span>' + esc(s.a) + '</span>' : '') + '</div>' +
-    '<button type="button" class="votes" data-voters="' + esc(s.id) + '" aria-label="מי נתן +1"><b>' + s.voters.length + '</b><small>+1</small></button>' +
+    '<button type="button" class="votes" data-voters="' + esc(s.id) + '" aria-label="מי נתן +1"><b>' + s.voters.length + '</b><small>\u202A+1\u202C</small></button>' +
     '<div class="who">ביקש/ה: ' + esc(s.by) + ' · ' + time(s.at) + '</div>' + voters +
     '<div class="acts">' + acts + '</div></div>';
 }
@@ -95,6 +95,6 @@ $('#openBtn').addEventListener('click', async () => {
   try {
     await api('djOpen', { key, open: want });
     open = want; render();
-    toast(want ? 'האורחים יכולים לבקש שירים' : 'הבקשות נסגרו. אפשר עדיין לתת +1', 'ok');
+    toast(want ? 'האורחים יכולים לבקש שירים' : 'הבקשות נסגרו. אפשר עדיין לתת \u202A+1\u202C', 'ok');
   } catch (err) { toast(err.message, 'err'); }
 });
