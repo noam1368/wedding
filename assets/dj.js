@@ -8,7 +8,9 @@ let open = true;
 let filter = 'pending';
 const seen = new Set();
 let first = true;
-const showVoters = new Set();
+const opened = new Set();     // rows showing their full details
+let dragging = false;         // a row is being dragged: the list is not redrawn meanwhile
+let redraw = false;
 
 if (!key) {
   $('main').innerHTML = '<div class="gate card"><h2>חסר קוד בקישור</h2><p class="muted">פתחו את הקישור המלא שקיבלתם מנועם.</p></div>';
@@ -42,25 +44,45 @@ function sorted() {
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 
-// One line per request: picture, song · singer, who asked and when, hearts, buttons.
+const ST_WORD = { approved: 'אושר', rejected: 'נדחה' };
+
+// The full details of a song, opened from its heart. The buttons are for whoever prefers clicking to dragging.
+function more(s) {
+  const id = esc(s.id);
+  const big = s.art ? '<img class="big" alt="" src="' + esc(s.art.replace(/100x100bb/, '300x300bb')) + '">' : '<span class="big"><svg><use href="#i-note"/></svg></span>';
+  const n = s.voters.length;
+  const acts = (s.s !== 'approved' ? '<button type="button" data-set="approved" data-id="' + id + '">✓ אישור</button>' : '') +
+    (s.s !== 'rejected' ? '<button type="button" data-set="rejected" data-id="' + id + '">✗ דחייה</button>' : '') +
+    (s.s !== 'pending' ? '<button type="button" data-set="pending" data-id="' + id + '">↺ החזרה לממתינים</button>' : '') +
+    '<button type="button" data-copy="' + id + '">העתקת שם השיר</button>';
+  return '<div class="more">' + big + '<div class="info"><b dir="auto">' + esc(s.t) + '</b>' +
+    (s.a ? '<span class="art" dir="auto">' + esc(s.a) + '</span>' : '') +
+    '<span class="muted">ביקש/ה: ' + esc(s.by) + ' · ' + time(s.at) + '</span>' +
+    '<span class="muted">' + (n === 1 ? 'לב אחד' : n + ' לבבות') + (s.s !== 'pending' && s.d ? ' · ' + ST_WORD[s.s] + ' ב-' + time(s.d) : '') + '</span>' +
+    '<div class="mact">' + acts + '</div></div></div>';
+}
+
+// One line per request: picture, song · singer, who asked and when, hearts.
+// Dragged right it is approved, dragged left it is rejected.
 function row(s) {
   const isNew = !first && !seen.has(s.id);
   const id = esc(s.id);
-  const art = s.art ? '<img class="thumb" alt="" loading="lazy" src="' + esc(s.art) + '">' : '<span class="thumb"><svg><use href="#i-note"/></svg></span>';
-  const acts = s.s === 'pending'
-    ? '<button type="button" class="yes" data-set="approved" data-id="' + id + '" aria-label="אישור">✓<span class="t"> אישור</span></button>' +
-      '<button type="button" class="no" data-set="rejected" data-id="' + id + '" aria-label="דחייה">✗<span class="t"> דחייה</span></button>'
-    : '<button type="button" data-set="pending" data-id="' + id + '" aria-label="החזרה לממתינים">↺<span class="t"> החזרה</span></button>';
-  const voters = showVoters.has(s.id) ? '<div class="voters">נתנו לב: ' + esc(s.voters.join(', ') || '—') + '</div>' : '';
-  return '<div class="req st-' + s.s + '">' + art +
-    '<div class="meta"><b dir="auto">' + esc(s.t) + '</b>' + (s.a ? '<i class="dot">·</i><span class="a" dir="auto">' + esc(s.a) + '</span>' : '') +
-    '<span class="who"><span class="lbl">ביקש/ה: </span>' + esc(s.by) + ' · ' + time(s.at) + '</span></div>' +
+  const open = opened.has(s.id);
+  const art = s.art ? '<img class="thumb" alt="" loading="lazy" draggable="false" src="' + esc(s.art) + '">' : '<span class="thumb"><svg><use href="#i-note"/></svg></span>';
+  return '<div class="req st-' + s.s + (open ? ' open' : '') + '" data-row="' + id + '">' +
+    '<div class="bg" aria-hidden="true"><span class="y">✓ אישור</span><span class="n">דחייה ✗</span></div>' +
+    '<div class="fg">' + art +
+    '<div class="meta"><b dir="auto">' + esc(s.t) + '</b><span class="sub">' + (s.a ? '<span class="a" dir="auto">' + esc(s.a) + '</span><i class="dot">·</i>' : '') +
+    '<span class="who"><span class="lbl">ביקש/ה: </span>' + esc(s.by) + ' · ' + time(s.at) + '</span></span></div>' +
     (isNew ? '<span class="new">חדש</span>' : '') +
-    '<button type="button" class="heart on" data-voters="' + id + '" aria-label="מי נתן לב">' + HEART + '<span class="n">' + s.voters.length + '</span></button>' +
-    '<div class="acts">' + acts + '</div>' + voters + '</div>';
+    (filter === 'all' && s.s !== 'pending' ? '<span class="st">' + ST_WORD[s.s] + '</span>' : '') +
+    '<button type="button" class="heart on" data-more="' + id + '" aria-expanded="' + open + '" aria-label="' + s.voters.length + ' לבבות. הפרטים המלאים של השיר">' +
+    HEART + '<span class="n">' + s.voters.length + '</span></button>' +
+    (open ? more(s) : '') + '</div></div>';
 }
 
 function render() {
+  if (dragging) { redraw = true; return; }
   const list = sorted();
   $('#list').innerHTML = list.length ? list.map(row).join('') : '<p class="empty">אין כאן בקשות כרגע.</p>';
   songs.forEach(s => seen.add(s.id));
@@ -81,21 +103,104 @@ document.addEventListener('click', async e => {
     render();
     return;
   }
-  const v = e.target.closest('[data-voters]');
-  if (v) { const id = v.getAttribute('data-voters'); showVoters.has(id) ? showVoters.delete(id) : showVoters.add(id); render(); return; }
-  const b = e.target.closest('[data-set]');
-  if (b) {
-    const id = b.getAttribute('data-id');
-    const status = b.getAttribute('data-set');
-    const s = songs.find(x => x.id === id);
-    if (!s) return;
-    const before = [s.s, s.d];
-    s.s = status; s.d = new Date().toISOString();
-    render();
-    try { await api('djSet', { key, songId: id, status }); }
-    catch (err) { s.s = before[0]; s.d = before[1]; render(); toast(err.message, 'err'); }
+  if (swiped) return;
+  const m = e.target.closest('[data-more]');
+  if (m) { const id = m.getAttribute('data-more'); opened.has(id) ? opened.delete(id) : opened.add(id); render(); return; }
+  const c = e.target.closest('[data-copy]');
+  if (c) {
+    const s = songs.find(x => x.id === c.getAttribute('data-copy'));
+    if (s) { try { await navigator.clipboard.writeText(s.t + (s.a ? ' - ' + s.a : '')); toast('הועתק', 'ok'); } catch { toast('לא הצלחתי להעתיק', 'err'); } }
+    return;
   }
+  const b = e.target.closest('[data-set]');
+  if (b) setStatus(b.getAttribute('data-id'), b.getAttribute('data-set'));
 });
+
+// ---- approve / reject / back to waiting -------------------------------------------
+
+let undoTimer = null;
+let undoFn = null;
+function snack(text, undo) {
+  clearTimeout(undoTimer);
+  undoFn = undo;
+  $('#snackText').textContent = text;
+  $('#snack').classList.remove('hidden');
+  undoTimer = setTimeout(() => { $('#snack').classList.add('hidden'); undoFn = null; }, 6000);
+}
+$('#snackUndo').addEventListener('click', () => {
+  $('#snack').classList.add('hidden');
+  clearTimeout(undoTimer);
+  if (undoFn) { const f = undoFn; undoFn = null; f(); }
+});
+
+async function setStatus(id, status, { withUndo = true } = {}) {
+  const s = songs.find(x => x.id === id);
+  if (!s || s.s === status) { render(); return; }
+  const before = [s.s, s.d];
+  s.s = status; s.d = new Date().toISOString();
+  render();
+  if (withUndo) {
+    const word = status === 'approved' ? 'אושר' : status === 'rejected' ? 'נדחה' : 'חזר לממתינים';
+    snack(word + ': ' + s.t, () => setStatus(id, before[0], { withUndo: false }));
+  }
+  try { await api('djSet', { key, songId: id, status }); }
+  catch (err) { s.s = before[0]; s.d = before[1]; render(); toast(err.message, 'err'); }
+}
+
+// ---- dragging a row ---------------------------------------------------------------
+
+let swiped = false;
+let drag = null;
+const list = $('#list') || document.createElement('div'); // no list when the link has no key
+list.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (e.target.closest('button, a, input, .more')) return;
+  const el = e.target.closest('.req');
+  if (!el) return;
+  drag = { el, fg: el.querySelector('.fg'), id: el.dataset.row, x: e.clientX, y: e.clientY, dx: 0, on: false, pid: e.pointerId };
+});
+list.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.pid) return;
+  const dx = e.clientX - drag.x;
+  const dy = e.clientY - drag.y;
+  if (!drag.on) {
+    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; } // scrolling the list
+    if (Math.abs(dx) < 8) return;
+    drag.on = true; dragging = true;
+    drag.el.classList.add('dragging');
+    try { drag.el.setPointerCapture(e.pointerId); } catch { /* */ }
+  }
+  const s = songs.find(x => x.id === drag.id) || {};
+  // nothing to do: approving what is approved, or rejecting what is rejected
+  const blocked = (dx > 0 && s.s === 'approved') || (dx < 0 && s.s === 'rejected');
+  drag.dx = blocked ? dx * 0.25 : dx;
+  const limit = Math.min(130, drag.el.offsetWidth * 0.3);
+  const armed = !blocked && Math.abs(dx) >= limit;
+  if (armed && !drag.armed) { try { navigator.vibrate && navigator.vibrate(12); } catch { /* */ } }
+  drag.armed = armed;
+  drag.el.classList.toggle('drag-yes', dx > 0 && !blocked);
+  drag.el.classList.toggle('drag-no', dx < 0 && !blocked);
+  drag.el.classList.toggle('armed', armed);
+  drag.fg.style.setProperty('--dx', drag.dx + 'px');
+});
+function endDrag(e, cancel) {
+  if (!drag || (e && e.pointerId !== drag.pid)) return;
+  const d = drag;
+  drag = null;
+  if (!d.on) return;
+  swiped = true; setTimeout(() => { swiped = false; }, 300);
+  const go = !cancel && d.armed ? (d.dx > 0 ? 'approved' : 'rejected') : null;
+  d.el.classList.add('settle');
+  d.fg.style.setProperty('--dx', go ? (d.dx > 0 ? '' : '-') + d.el.offsetWidth + 'px' : '0px');
+  setTimeout(() => {
+    dragging = false;
+    d.el.classList.remove('dragging', 'settle', 'drag-yes', 'drag-no', 'armed');
+    if (go) setStatus(d.id, go);
+    else { d.fg.style.setProperty('--dx', '0px'); if (redraw) { redraw = false; render(); } }
+  }, 230);
+}
+list.addEventListener('pointerup', e => endDrag(e, false));
+list.addEventListener('pointercancel', e => endDrag(e, true));
 $('#q').addEventListener('input', render);
 $('#openBtn').addEventListener('click', async () => {
   const want = !open;
