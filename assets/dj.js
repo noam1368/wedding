@@ -72,7 +72,8 @@ function row(s) {
   const open = opened.has(s.id);
   const art = s.art ? '<img class="thumb" alt="" loading="lazy" draggable="false" src="' + esc(s.art) + '">' : '<span class="thumb"><svg><use href="#i-note"/></svg></span>';
   return '<div class="req st-' + s.s + (open ? ' open' : '') + '" data-row="' + id + '">' +
-    '<div class="bg" aria-hidden="true"><span class="y">✓ אישור</span><span class="n">דחייה ✗</span></div>' +
+    '<div class="bg" aria-hidden="true"><span class="y">✓ אישור</span><span class="n">דחייה ✗</span>' +
+    '<span class="bl">↺ לממתינים</span><span class="br">לממתינים ↺</span></div>' +
     '<div class="fg">' + art +
     '<div class="meta"><b dir="auto">' + esc(s.t) + '</b><span class="sub">' + (s.a ? '<span class="a" dir="auto">' + esc(s.a) + '</span><i class="dot">·</i>' : '') +
     '<span class="who"><span class="lbl">ביקש/ה: </span>' + esc(s.by) + ' · ' + time(s.at) + '</span></span></div>' +
@@ -175,15 +176,18 @@ list.addEventListener('pointermove', e => {
     try { drag.el.setPointerCapture(e.pointerId); } catch { /* */ }
   }
   const s = songs.find(x => x.id === drag.id) || {};
-  // nothing to do: approving what is approved, or rejecting what is rejected
-  const blocked = (dx > 0 && s.s === 'approved') || (dx < 0 && s.s === 'rejected');
-  drag.dx = blocked ? dx * 0.25 : dx;
+  // approving what is approved, or rejecting what is rejected, returns it to waiting
+  const back = (dx > 0 && s.s === 'approved') || (dx < 0 && s.s === 'rejected');
+  drag.back = back;
+  drag.dx = dx;
   const limit = Math.min(130, drag.el.offsetWidth * 0.3);
-  const armed = !blocked && Math.abs(dx) >= limit;
+  const armed = Math.abs(dx) >= limit;
   if (armed && !drag.armed) { try { navigator.vibrate && navigator.vibrate(12); } catch { /* */ } }
   drag.armed = armed;
-  drag.el.classList.toggle('drag-yes', dx > 0 && !blocked);
-  drag.el.classList.toggle('drag-no', dx < 0 && !blocked);
+  drag.el.classList.toggle('drag-yes', dx > 0 && !back);
+  drag.el.classList.toggle('drag-no', dx < 0 && !back);
+  drag.el.classList.toggle('drag-back-r', dx > 0 && back);
+  drag.el.classList.toggle('drag-back-l', dx < 0 && back);
   drag.el.classList.toggle('armed', armed);
   drag.fg.style.setProperty('--dx', drag.dx + 'px');
 });
@@ -193,11 +197,11 @@ function endDrag(e, cancel) {
   drag = null;
   if (!d.on) { release(); return; }
   swiped = true; setTimeout(() => { swiped = false; }, 300);
-  const go = !cancel && d.armed ? (d.dx > 0 ? 'approved' : 'rejected') : null;
+  const go = !cancel && d.armed ? (d.back ? 'pending' : d.dx > 0 ? 'approved' : 'rejected') : null;
   d.el.classList.add('settle');
   d.fg.style.setProperty('--dx', go ? (d.dx > 0 ? '' : '-') + d.el.offsetWidth + 'px' : '0px');
   setTimeout(() => {
-    d.el.classList.remove('dragging', 'settle', 'drag-yes', 'drag-no', 'armed');
+    d.el.classList.remove('dragging', 'settle', 'drag-yes', 'drag-no', 'drag-back-r', 'drag-back-l', 'armed');
     d.fg.style.setProperty('--dx', '0px');
     dragging = false;
     if (go) { redraw = false; setStatus(d.id, go); } else release();

@@ -35,6 +35,9 @@
   .req.drag-yes .bg { background: var(--ok); } .req.drag-yes .bg .y { opacity: 1; }
   .req.drag-no .bg { background: var(--no); } .req.drag-no .bg .n { opacity: 1; }
   .req.armed .bg span { transform: scale(1.18); }
+  .req .bg .bl { left: 18px; } .req .bg .br { right: 18px; }
+  .req.drag-back-r .bg, .req.drag-back-l .bg { background: #6b746e; }
+  .req.drag-back-r .bg .bl, .req.drag-back-l .bg .br { opacity: 1; }
   .req .fg { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 7px 10px; border-radius: 12px; border: 1px solid var(--line);
     background: var(--card); touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; transform: translateX(var(--dx, 0px)); }
   .req.dragging .fg { cursor: grabbing; }
@@ -102,7 +105,7 @@
   <input type="search" id="q" placeholder="חיפוש שיר, זמר או אורח" aria-label="חיפוש">
   <span class="upd muted" id="upd"></span>
 </div>
-<p class="hint muted">גוררים שורה <b>ימינה</b> לאישור ו<b>שמאלה</b> לדחייה. לחיצה על הלב פותחת את הפרטים המלאים.</p>
+<p class="hint muted">גוררים שורה <b>ימינה</b> לאישור ו<b>שמאלה</b> לדחייה. שיר שכבר הוחלט חוזר לממתינים בגרירה לצד השני. לחיצה על הלב פותחת את הפרטים המלאים.</p>
 <main><div id="list"><p class="empty">טוען…</p></div></main>
 <div id="snack" class="snack hidden" role="status"><span id="snackText"></span><button type="button" id="snackUndo">ביטול</button></div>
 <div id="info" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
@@ -121,6 +124,7 @@
       <li><b>גרירה ימינה = אישור:</b> השורה נצבעת בירוק אצל כל האורחים.</li>
       <li><b>גרירה שמאלה = דחייה:</b> השורה נצבעת באדום, ואי אפשר יותר לתת לשיר לב.</li>
       <li><b>טעיתם?</b> מיד אחרי הגרירה מופיע למטה "ביטול". אחר כך: לחיצה על הלב ← "החזרה לממתינים". שיר שנדחה אפשר גם לגרור ימינה, ושיר שאושר לגרור שמאלה.</li>
+      <li><b>חזרה לממתינים בגרירה:</b> שיר שאושר שגוררים שוב ימינה, או שיר שנדחה שגוררים שוב שמאלה, חוזר לממתינים.</li>
       <li>במחשב גוררים עם העכבר. בפרטים המלאים יש גם כפתורים, למי שנוח יותר ללחוץ.</li>
       <li><b>סינון וחיפוש:</b> ממתינים, אושרו, נדחו או הכול. החיפוש מוצא שיר, זמר או שם של אורח.</li>
       <li><b>"הבקשות פתוחות":</b> לחיצה סוגרת בקשות חדשות, למשל בזמן החופה. האורחים עדיין יכולים לתת לב. לחיצה נוספת פותחת שוב.</li>

@@ -15,8 +15,15 @@
 <link rel="stylesheet" href="assets/book.css">
 <style>
   .hero { position: relative; color: var(--ink); text-align: center; padding: calc(70px + env(safe-area-inset-top)) 16px 46px; overflow: hidden; }
-  .hero .blossom.tr { top: -44px; right: -40px; width: min(260px, 66vw); }
-  .hero .blossom.bl { bottom: -30px; left: -52px; width: min(170px, 42vw); opacity: .9; }
+  /* branches and blossoms behind the whole page, staying in place while it scrolls */
+  .bgdeco { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+  .bgdeco img { position: absolute; }
+  .bgdeco .b1 { top: -40px; right: -40px; width: clamp(240px, 30vw, 480px); }
+  .bgdeco .b2 { bottom: -24px; left: -50px; width: clamp(190px, 28vw, 440px); }
+  .bgdeco .b3 { top: 46%; right: -46px; width: clamp(150px, 20vw, 330px); transform: scaleX(-1) rotate(8deg); }
+  .bgdeco .b4 { top: 18%; left: -54px; width: clamp(130px, 17vw, 290px); transform: rotate(-12deg); opacity: .85; }
+  body:not([data-view=home]) .bgdeco { opacity: .55; }
+  .hero, main, .demobar { position: relative; z-index: 1; }
   .hero .pre { position: relative; margin: 0 0 10px; font-size: 16px; color: var(--muted); }
   .hero h1 { position: relative; display: flex; align-items: center; justify-content: center; gap: .18em; flex-wrap: wrap;
     font: 800 clamp(32px, 9.8vw, 54px)/1 'Assistant', sans-serif; letter-spacing: .01em; }
@@ -111,9 +118,13 @@
   </defs>
 </svg>
 
+<div class="bgdeco" aria-hidden="true">
+  <img class="blossom b1" src="assets/blossom-tr.svg" alt="">
+  <img class="blossom b2" src="assets/blossom-bl.svg" alt="">
+  <img class="blossom b3" src="assets/blossom-bl.svg" alt="">
+  <img class="blossom b4" src="assets/blossom-bl.svg" alt="">
+</div>
 <header class="hero">
-  <img class="blossom tr" src="assets/blossom-tr.svg" alt="" aria-hidden="true">
-  <img class="blossom bl" src="assets/blossom-bl.svg" alt="" aria-hidden="true">
   <p class="pre">ברוכים הבאים לחתונה של</p>
   <h1 dir="ltr" aria-label="נועם ומוריאל">NOAM <span class="amp">&amp;</span> MORIEL</h1>
   <p class="date" dir="ltr">27.12.26</p>
