@@ -367,6 +367,20 @@ test('blessing book: a long book is cached in parts', () => {
   assert.strictEqual(JSON.stringify(w.ok({ action: 'book' }).items), JSON.stringify(first.items));
 });
 
+test('links sheet: rows Noam added stay when the links are written again', () => {
+  const w = world();
+  const sh = w.ctx.GasMock.state().sheets.find(x => x.name === 'קישורים');
+  const n = sh.data.filter(r => r[0]).length;
+  sh.data.push(['הדגמה', 'https://noam1368.github.io/wedding/demo.html', 'לספקים']);
+  const oldDj = sh.data.find(r => r[0] === 'מסך ה-DJ')[1];
+  vm.runInContext('newKeys()', w.ctx);
+  const rows = sh.data.filter(r => r[0]);
+  assert.strictEqual(rows.length, n + 1, 'no rows added or removed');
+  assert.strictEqual(rows[rows.length - 1][0], 'הדגמה');
+  assert.strictEqual(rows[rows.length - 1][1], 'https://noam1368.github.io/wedding/demo.html');
+  assert.notStrictEqual(sh.data.find(r => r[0] === 'מסך ה-DJ')[1], oldDj, 'the DJ link was replaced in place');
+});
+
 test('stats and unknown actions', () => {
   const w = world();
   w.err({ action: 'nope' }, 'unknown_action');

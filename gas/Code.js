@@ -9,7 +9,7 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-19.1';
+const VERSION = '2026-12-19.2';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
@@ -910,12 +910,30 @@ function ensureFolder(key, name, parent) {
 
 function folderUrl(key) { return 'https://drive.google.com/drive/folders/' + prop(key); }
 
+// קובצי ההדפסה (השלטים). הקבצים עצמם במאגר, בתיקייה print. savePrintFiles שומרת אותם ב-Drive.
+const PRINT_FILES = [
+  {
+    key: 'PRINT_PHONE_A', label: 'שלט טלפון ברכות – צד א (להדפסה)', src: 'print/phone-sign-a.pdf', preview: 'print/phone-sign-a-preview.jpg',
+    name: 'שלט טלפון ברכות - צד א - A5 148x210mm - בריסטול 300 גרם מט - הדפסה דו-צדדית עם צד ב.pdf',
+    how: 'A5 (14.8×21 ס"מ), בריסטול 300 גרם מט, דו-צדדי: צד א מאחורי צד ב. צבע מלא עד הקצה: להדפיס על גיליון גדול יותר ולחתוך לגודל. עותק אחד, ליד הטלפון.',
+  },
+  {
+    key: 'PRINT_PHONE_B', label: 'שלט טלפון ברכות – צד ב (להדפסה)', src: 'print/phone-sign-b.pdf', preview: 'print/phone-sign-b-preview.jpg',
+    name: 'שלט טלפון ברכות - צד ב - A5 148x210mm - בריסטול 300 גרם מט - הדפסה דו-צדדית עם צד א.pdf',
+    how: 'הגב של צד א, באותו גיליון ובאותן הגדרות.',
+  },
+  {
+    key: 'PRINT_TABLE_QR', label: 'שלט QR לשולחנות (להדפסה)', src: 'print/table-qr.pdf', preview: 'print/table-qr-preview.jpg',
+    name: 'שלט QR לשולחנות - A5 148x210mm - בריסטול 300 גרם מט - צד אחד - עותק לכל שולחן ולעמדת המגנטים.pdf',
+    how: 'A5 (14.8×21 ס"מ), בריסטול 300 גרם מט (מט ולא מבריק, כדי שהתאורה באולם לא תסנוור את המצלמה), צד אחד, חיתוך לגודל. עותק לכל שולחן ועוד כמה לעמדת המגנטים, לבר ולכניסה. לסמן בסטנד A5 שקוף.',
+  },
+];
+
+// כותב את הקישורים של המערכת לגיליון "קישורים". שורות אחרות (שנועם הוסיף בעצמו) נשארות כמו שהן.
 function writeLinks() {
   const book = SpreadsheetApp.getActiveSpreadsheet();
   const sh = book.getSheetByName('קישורים') || book.insertSheet('קישורים');
-  sh.clear();
-  const rowsOut = [
-    ['מה', 'קישור', 'למי'],
+  const ours = [
     ['דף האורחים (ה-QR)', CFG.SITE, 'כולם'],
     ['מסך ה-DJ', CFG.SITE + 'dj.html#' + prop('DJ_KEY'), 'רק ל-DJ'],
     ['מסך צלם המגנטים', CFG.SITE + 'photo.html#' + prop('PHOTO_KEY'), 'רק לצלם'],
@@ -928,9 +946,55 @@ function writeLinks() {
     ['ברכות', folderUrl('FOLDER_BLESSINGS'), 'נועם ומוריאל'],
     ['בדיקות', folderUrl('FOLDER_TEST'), 'נועם'],
   ];
-  sh.getRange(1, 1, rowsOut.length, 3).setValues(rowsOut);
-  sh.getRange(1, 1, 1, 3).setFontWeight('bold');
+  const previews = {};
+  PRINT_FILES.forEach(f => {
+    if (!prop(f.key)) return;
+    ours.push([f.label, 'https://drive.google.com/file/d/' + prop(f.key) + '/view', f.how]);
+    previews[f.label] = CFG.SITE + f.preview;
+  });
+  if (sh.getLastRow() === 0) sh.getRange(1, 1, 1, 3).setValues([['מה', 'קישור', 'למי']]);
+  sh.getRange(1, 1, 1, 4).setFontWeight('bold');
   sh.setFrozenRows(1);
+  ours.forEach(r => {
+    const last = sh.getLastRow();
+    const labels = sh.getRange(1, 1, last, 1).getValues().map(x => String(x[0]));
+    let at = labels.indexOf(r[0]) + 1;
+    if (!at) at = last + 1; // שורה חדשה בסוף, אחרי כל מה שכבר יש
+    sh.getRange(at, 1, 1, 3).setValues([r]);
+    if (previews[r[0]]) {
+      sh.getRange(1, 4).setValue('תצוגה');
+      sh.getRange(at, 4).setFormula('=IMAGE("' + previews[r[0]] + '")');
+      sh.setRowHeight(at, 230);
+    }
+  });
+  if (Object.keys(previews).length) { sh.setColumnWidth(4, 170); sh.getRange(1, 3, sh.getLastRow(), 1).setWrap(true); }
+}
+
+// מריצים פעם אחת מהעורך: שומרת את קובצי ההדפסה בתיקייה "להדפסה – שלטים" ב-Drive ומוסיפה אותם לגיליון "קישורים".
+// הרצה חוזרת מחליפה את הקבצים בגרסה שבמאגר.
+function savePrintFiles() {
+  const root = ensureFolder('ROOT_FOLDER', 'חתונה – נועם ומוריאל', null);
+  const folder = ensureFolder('FOLDER_PRINT', 'להדפסה – שלטים', root);
+  PRINT_FILES.forEach(f => {
+    const res = UrlFetchApp.fetch(CFG.SITE + f.src + '?v=' + Date.now(), { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) throw new Error('לא הצלחתי להוריד את ' + f.src + ' (' + res.getResponseCode() + ')');
+    const bytes = res.getBlob().getBytes();
+    const old = prop(f.key) ? driveGet(prop(f.key)) : null;
+    const b = 'print' + Utilities.getUuid().replace(/-/g, '');
+    const meta = old && !old.trashed ? { name: f.name } : { name: f.name, parents: [folder] };
+    const head = Utilities.newBlob('--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) +
+      '\r\n--' + b + '\r\nContent-Type: application/pdf\r\n\r\n').getBytes();
+    const tail = Utilities.newBlob('\r\n--' + b + '--').getBytes();
+    const url = 'https://www.googleapis.com/upload/drive/v3/files' + (old && !old.trashed ? '/' + old.id + '?uploadType=multipart' : '?uploadType=multipart') + '&fields=id';
+    const up = UrlFetchApp.fetch(url, {
+      method: old && !old.trashed ? 'patch' : 'post', contentType: 'multipart/related; boundary=' + b,
+      payload: head.concat(bytes).concat(tail), headers: { Authorization: 'Bearer ' + driveToken() }, muteHttpExceptions: true,
+    });
+    if (up.getResponseCode() >= 300) throw new Error('Drive ' + up.getResponseCode() + ': ' + up.getContentText().slice(0, 200));
+    setProp(f.key, JSON.parse(up.getContentText()).id);
+  });
+  writeLinks();
+  Logger.log('קובצי ההדפסה נשמרו. הקישורים בגיליון "קישורים".');
 }
 
 // מחליף את הקישורים של ה-DJ, הצלם ודף הבדיקות (אם קישור דלף).
