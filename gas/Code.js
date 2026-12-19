@@ -9,7 +9,7 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-18.2';
+const VERSION = '2026-12-19.1';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
@@ -18,6 +18,11 @@ const CFG = {
   MAX_TOTAL_MAGNETS: 0,   // מגנטים לאורח לכל הערב. 0 = בלי הגבלה
   MAX_OPEN_SONGS: 3,      // בקשות שירים של אורח שעוד לא טופלו
   MAX_FILE_MB: 40,
+  MAX_VIDEO_MB: 150,      // סרטון לספר הברכות (עד 30 שניות, נבדק בטלפון)
+  MAX_BLESSINGS: 3,       // ברכות מאותו טלפון (משפחה עם טלפון אחד)
+  MAX_BLESSING_CHARS: 1000,
+  BOOK_SLOTS: 2000,       // מקומות בספר. בכל עמוד 2
+  BOOK_CACHE_SEC: 10,
   CHUNK: 1572864,         // 1.5MB, כפולה של 256KB כמו ש-Drive דורש
   DL_CHUNK: 3145728,      // הורדה לצלם: 3MB בכל בקשה
   THUMBS_PER_CALL: 4,     // תמונות מוקטנות שהשרת מכין בכל רענון של מסך הצלם
@@ -49,6 +54,11 @@ const TABLES = {
     cols: [['id', 'מזהה'], ['guestId', 'אורח (מזהה)'], ['guestName', 'אורח'], ['kind', 'סוג'], ['fileId', 'קובץ (מזהה)'],
       ['fileName', 'שם הקובץ'], ['size', 'גודל'], ['mime', 'פורמט'], ['mode', 'דרך'], ['createdAt', 'זמן']],
   },
+  blessings: {
+    sheet: 'ברכות', rows: 2000, status: ['visible', 'hidden', 'deleted'],
+    cols: [['id', 'מזהה'], ['slot', 'מקום בספר'], ['guestId', 'אורח (מזהה)'], ['guestName', 'אורח'], ['signature', 'חתימה'],
+      ['text', 'ברכה'], ['font', 'פונט'], ['fileId', 'קובץ (מזהה)'], ['mediaType', 'סוג קובץ'], ['createdAt', 'זמן'], ['status', 'מצב']],
+  },
   log: {
     sheet: 'שגיאות', rows: 2000,
     cols: [['time', 'זמן'], ['action', 'פעולה'], ['guestId', 'אורח'], ['error', 'שגיאה']],
@@ -56,8 +66,15 @@ const TABLES = {
 };
 
 const KINDS = { couple: 'FOLDER_COUPLE', magnet: 'FOLDER_MAGNETS', blessing: 'FOLDER_BLESSINGS', test: 'FOLDER_TEST' };
-const MIME_BY_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic', heif: 'image/heif', webp: 'image/webp', gif: 'image/gif' };
-const EXT_BY_MIME = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/heic': 'heic', 'image/heif': 'heif', 'image/webp': 'webp', 'image/gif': 'gif' };
+const MIME_BY_EXT = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic', heif: 'image/heif', webp: 'image/webp', gif: 'image/gif',
+  mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', '3gp': 'video/3gpp',
+};
+const EXT_BY_MIME = {
+  'image/jpeg': 'jpg', 'image/png': 'png', 'image/heic': 'heic', 'image/heif': 'heif', 'image/webp': 'webp', 'image/gif': 'gif',
+  'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/3gpp': '3gp',
+};
+const FONTS = ['frank', 'bellefair', 'assistant', 'playpen']; // הפונטים שנועם בחר לספר הברכות
 const UPLOAD_URL = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,size,mimeType,parents';
 const DRIVE_URL = 'https://www.googleapis.com/drive/v3/';
 
@@ -87,6 +104,7 @@ const ACTIONS = {
   ping, register, songs: songsList, addSong, vote,
   startUpload, uploadChunk, finishUpload, myStatus,
   djList, djSet, djOpen, phList, phSet, phOpen, phFile, stats,
+  book: bookList, bless, unbless,
 };
 
 function route(p) {
@@ -126,6 +144,20 @@ function clean(s, max) {
     .trim();
 }
 
+// כמו clean, אבל משאיר ירידות שורה (לברכה)
+function cleanText(s, max) {
+  return String(s == null ? '' : s)
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ')
+    .replace(/[ \t\u00a0]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .replace(/^[=+@-]+/, '')
+    .slice(0, max || 1000)
+    .trim();
+}
+
 function norm(s) {
   return String(s || '').toLowerCase()
     .replace(/[\u0591-\u05C7]/g, '')
@@ -155,6 +187,29 @@ function cacheGet(k) {
 function cachePut(k, v, sec) {
   try { CacheService.getScriptCache().put(k, JSON.stringify(v), sec || 600); } catch (e) { /* ערך גדול מדי */ }
 }
+function cachePutBig(k, v, sec) {
+  try {
+    const txt = JSON.stringify(v);
+    const parts = {};
+    const n = Math.ceil(txt.length / 90000) || 1;
+    for (let i = 0; i < n; i++) parts[k + '_' + i] = txt.slice(i * 90000, (i + 1) * 90000);
+    parts[k + '_n'] = String(n);
+    CacheService.getScriptCache().putAll(parts, sec || 60);
+  } catch (e) { /* בלי מטמון, קוראים מהטבלה */ }
+}
+function cacheGetBig(k) {
+  try {
+    const c = CacheService.getScriptCache();
+    const n = Number(c.get(k + '_n'));
+    if (!n) return null;
+    const keys = [];
+    for (let i = 0; i < n; i++) keys.push(k + '_' + i);
+    const got = c.getAll(keys);
+    let txt = '';
+    for (let i = 0; i < n; i++) { if (got[keys[i]] == null) return null; txt += got[keys[i]]; }
+    return JSON.parse(txt);
+  } catch (e) { return null; }
+}
 function cacheDel(k) {
   try { CacheService.getScriptCache().remove(k); } catch (e) { /* לא חשוב */ }
 }
@@ -183,8 +238,26 @@ function logError(action, guestId, err) {
 function keysOf(t) { return TABLES[t].cols.map(c => c[0]); }
 
 function tableSheet(t) {
-  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TABLES[t].sheet);
-  if (!sh) fail('not_setup', 'המערכת עוד לא הותקנה');
+  const book = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = book.getSheetByName(TABLES[t].sheet);
+  if (sh) return sh;
+  if (!prop('FOLDER_MAGNETS')) fail('not_setup', 'המערכת עוד לא הותקנה');
+  return setupTable(book, t); // טבלה חדשה בגרסה חדשה של הקוד
+}
+
+function setupTable(book, t) {
+  const def = TABLES[t];
+  const sh = book.getSheetByName(def.sheet) || book.insertSheet(def.sheet);
+  if (sh.getMaxRows() < def.rows) sh.insertRowsAfter(sh.getMaxRows(), def.rows - sh.getMaxRows());
+  // טקסט פשוט, כדי שהטבלה לא תמחק 0 בהתחלה של מספר טלפון ולא תהפוך זמנים לתאריכים
+  sh.getRange(1, 1, sh.getMaxRows(), def.cols.length).setNumberFormat('@');
+  sh.getRange(1, 1, 1, def.cols.length).setValues([def.cols.map(c => c[1])]).setFontWeight('bold').setBackground('#e3ece5');
+  sh.setFrozenRows(1);
+  if (def.status) {
+    const col = keysOf(t).indexOf('status') + 1;
+    const rule = SpreadsheetApp.newDataValidation().requireValueInList(def.status, true).setAllowInvalid(false).build();
+    sh.getRange(2, col, sh.getMaxRows() - 1, 1).setDataValidation(rule);
+  }
   return sh;
 }
 
@@ -411,11 +484,13 @@ function startUpload(p) {
   const kind = Object.prototype.hasOwnProperty.call(KINDS, p.kind) ? p.kind : fail('bad_kind', 'סוג העלאה לא מוכר');
   const size = Math.floor(Number(p.size) || 0);
   if (size <= 0) fail('bad_size', 'הקובץ ריק');
-  if (size > CFG.MAX_FILE_MB * 1048576) fail('bad_size', 'הקובץ גדול מדי (עד ' + CFG.MAX_FILE_MB + 'MB)');
   let mime = String(p.mime || '').toLowerCase();
   const ext = fileExt(p.name, mime);
   if (!mime || mime === 'application/octet-stream') mime = MIME_BY_EXT[ext] || '';
-  if (!/^image\/[a-z0-9.+-]+$/.test(mime)) fail('bad_type', 'אפשר לשלוח רק תמונות');
+  const video = kind === 'blessing' && /^video\/[a-z0-9.+-]+$/.test(mime);
+  if (!video && !/^image\/[a-z0-9.+-]+$/.test(mime)) fail('bad_type', kind === 'blessing' ? 'אפשר לצרף תמונה או סרטון' : 'אפשר לשלוח רק תמונות');
+  const maxMb = video ? CFG.MAX_VIDEO_MB : CFG.MAX_FILE_MB;
+  if (size > maxMb * 1048576) fail('bad_size', 'הקובץ גדול מדי (עד ' + maxMb + 'MB)');
 
   if (kind === 'magnet') {
     if (prop('MAGNETS_OPEN') === '0') fail('magnets_closed', 'עמדת המגנטים לא מקבלת תמונות כרגע');
@@ -699,6 +774,89 @@ function phOpen(p) {
 }
 
 // ---------------------------------------------------------------------------
+// ספר הברכות: כל האורחים רואים את כל הברכות. כל מקום בספר (slot) מחזיק ברכה אחת, 2 בכל עמוד.
+// ברכה שמסמנים בגיליון "hidden" נעלמת מהספר אבל נשארת שמורה.
+
+function bookList() {
+  const cached = cacheGetBig('book');
+  if (cached) return cached;
+  const out = {
+    max: CFG.MAX_BLESSING_CHARS, mine: CFG.MAX_BLESSINGS, fonts: FONTS,
+    items: rows('blessings').filter(b => (b.status || 'visible') === 'visible').map(b => ({
+      id: b.id, s: Number(b.slot), g: b.guestId, n: b.signature || b.guestName, t: b.text, f: b.font,
+      m: b.fileId, mt: b.mediaType, at: b.createdAt,
+    })),
+  };
+  cachePutBig('book', out, CFG.BOOK_CACHE_SEC);
+  return out;
+}
+
+// מאפשר לכל מי שיש לו את הקישור לקובץ לראות אותו. רק קבצים של הספר, כדי שכל האורחים יראו אותם בספר.
+function shareAnyone(fileId) {
+  drive('post', 'files/' + encodeURIComponent(fileId) + '/permissions?fields=id', { role: 'reader', type: 'anyone' });
+}
+
+function bless(p) {
+  const g = auth(p);
+  const text = cleanText(p.text, CFG.MAX_BLESSING_CHARS);
+  const signature = clean(p.signature, 40) || g.name;
+  const font = FONTS.indexOf(p.font) >= 0 ? p.font : FONTS[0];
+  let slot = Math.floor(Number(p.slot));
+  if (!(slot >= 0 && slot < CFG.BOOK_SLOTS)) slot = -1;
+  let fileId = '';
+  let mediaType = '';
+  if (p.fileId) {
+    const ph = rows('photos').find(x => x.fileId === p.fileId && x.kind === 'blessing' && x.guestId === g.id);
+    if (!ph) fail('no_file', 'הקובץ לא נמצא. נסו לצרף אותו שוב');
+    fileId = ph.fileId;
+    mediaType = /^video\//.test(ph.mime) ? 'video' : 'image';
+    shareAnyone(fileId);
+  }
+  if (!text && !fileId) fail('empty', 'כתבו ברכה או צרפו תמונה');
+  return locked(() => {
+    const all = rows('blessings');
+    const live = all.filter(b => (b.status || 'visible') !== 'deleted');
+    // לחיצה כפולה: אותה ברכה כבר נשמרה
+    const dup = live.find(b => b.guestId === g.id && b.text === text && b.fileId === fileId);
+    if (dup) return { id: dup.id, slot: Number(dup.slot), moved: false, existed: true };
+    if (live.filter(b => b.guestId === g.id).length >= CFG.MAX_BLESSINGS) {
+      fail('too_many_blessings', 'אפשר לכתוב עד ' + CFG.MAX_BLESSINGS + ' ברכות מאותו טלפון');
+    }
+    const taken = {};
+    all.forEach(b => { if ((b.status || 'visible') === 'visible') taken[Number(b.slot)] = true; });
+    let moved = false;
+    if (slot < 0 || taken[slot]) {
+      // המקום נתפס רגע לפני: המקום הפנוי הבא אחריו, ואם אין, הראשון בספר
+      moved = slot >= 0;
+      let s = Math.max(slot, 0);
+      while (s < CFG.BOOK_SLOTS && taken[s]) s++;
+      if (s >= CFG.BOOK_SLOTS) { s = 0; while (s < CFG.BOOK_SLOTS && taken[s]) s++; }
+      if (s >= CFG.BOOK_SLOTS) fail('book_full', 'הספר מלא');
+      slot = s;
+    }
+    const b = {
+      id: rid('b', 7), slot, guestId: g.id, guestName: g.name, signature, text, font, fileId, mediaType,
+      createdAt: nowIso(), status: 'visible',
+    };
+    addRow('blessings', b);
+    cacheDel('book_n');
+    return { id: b.id, slot, moved };
+  });
+}
+
+function unbless(p) {
+  const g = auth(p);
+  return locked(() => {
+    const b = rows('blessings').find(x => x.id === p.id && x.guestId === g.id);
+    if (!b) fail('no_blessing', 'הברכה לא נמצאה');
+    b.status = 'deleted';
+    setRow('blessings', b);
+    cacheDel('book_n');
+    return { deleted: true };
+  });
+}
+
+// ---------------------------------------------------------------------------
 // סיכום לדף הבדיקות
 
 function stats(p) {
@@ -706,7 +864,7 @@ function stats(p) {
   const count = t => rows(t).length;
   return {
     guests: count('guests'), songs: count('songs'), votes: count('votes'),
-    magnets: count('magnets'), photos: count('photos'), errors: count('log'),
+    magnets: count('magnets'), photos: count('photos'), blessings: count('blessings'), errors: count('log'),
     version: VERSION,
   };
 }
@@ -717,20 +875,7 @@ function stats(p) {
 function setup() {
   const book = SpreadsheetApp.getActiveSpreadsheet();
   const ours = Object.keys(TABLES).map(t => TABLES[t].sheet).concat(['קישורים']);
-  Object.keys(TABLES).forEach(t => {
-    const def = TABLES[t];
-    const sh = book.getSheetByName(def.sheet) || book.insertSheet(def.sheet);
-    if (sh.getMaxRows() < def.rows) sh.insertRowsAfter(sh.getMaxRows(), def.rows - sh.getMaxRows());
-    // טקסט פשוט, כדי שהטבלה לא תמחק 0 בהתחלה של מספר טלפון ולא תהפוך זמנים לתאריכים
-    sh.getRange(1, 1, sh.getMaxRows(), def.cols.length).setNumberFormat('@');
-    sh.getRange(1, 1, 1, def.cols.length).setValues([def.cols.map(c => c[1])]).setFontWeight('bold').setBackground('#e3ece5');
-    sh.setFrozenRows(1);
-    if (def.status) {
-      const col = keysOf(t).indexOf('status') + 1;
-      const rule = SpreadsheetApp.newDataValidation().requireValueInList(def.status, true).setAllowInvalid(false).build();
-      sh.getRange(2, col, sh.getMaxRows() - 1, 1).setDataValidation(rule);
-    }
-  });
+  Object.keys(TABLES).forEach(t => setupTable(book, t));
   book.getSheets().forEach(sh => {
     if (ours.indexOf(sh.getName()) < 0 && sh.getLastRow() === 0 && book.getSheets().length > 1) book.deleteSheet(sh);
   });
@@ -794,14 +939,15 @@ function newKeys() {
   writeLinks();
 }
 
-// מוחק את כל השורות (אורחים, שירים, קולות, מגנטים, תמונות) ומשאיר את הכותרות.
+// מוחק את כל השורות (אורחים, שירים, קולות, מגנטים, תמונות, ברכות) ומשאיר את הכותרות.
 // להריץ אחרי הניסיון עם החברים, לפני החתונה. הקבצים ב-Drive לא נמחקים.
 function clearTestData() {
-  ['guests', 'songs', 'votes', 'magnets', 'photos', 'log'].forEach(t => {
+  ['guests', 'songs', 'votes', 'magnets', 'photos', 'blessings', 'log'].forEach(t => {
     const sh = tableSheet(t);
     const last = sh.getLastRow();
     if (last > 1) sh.getRange(2, 1, last - 1, keysOf(t).length).clearContent();
   });
   setProp('GEN', String((Number(prop('GEN')) || 0) + 1));
   cacheDel('songs');
+  cacheDel('book_n');
 }

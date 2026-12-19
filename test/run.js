@@ -27,7 +27,7 @@ const test = (name, fn) => tests.push({ name, fn });
 test('setup creates sheets, keys and folders', () => {
   const w = world();
   const names = w.ctx.GasMock.state().sheets.map(s => s.name);
-  for (const n of ['אורחים', 'שירים', 'קולות', 'מגנטים', 'תמונות', 'שגיאות', 'קישורים']) assert.ok(names.includes(n), n);
+  for (const n of ['אורחים', 'שירים', 'קולות', 'מגנטים', 'תמונות', 'ברכות', 'שגיאות', 'קישורים']) assert.ok(names.includes(n), n);
   for (const k of ['DJ_KEY', 'PHOTO_KEY', 'ADMIN_KEY', 'FOLDER_COUPLE', 'FOLDER_MAGNETS', 'FOLDER_PRINTED', 'FOLDER_MAGNETS_ROOT', 'FOLDER_TEST', 'ROOT_FOLDER']) assert.ok(w.prop(k), k);
   const files = w.ctx.GasMock.state().files;
   assert.strictEqual(JSON.stringify(files[w.prop('FOLDER_PRINTED')].parents), JSON.stringify([w.prop('FOLDER_MAGNETS_ROOT')]));
@@ -281,6 +281,90 @@ test('clearTestData forgets guests even if they are still in the cache', () => {
   assert.strictEqual(w.ok({ action: 'songs' }).songs.length, 0);
   const b = w.ok({ action: 'register', name: 'דנה', phone: '0521111111' });
   assert.notStrictEqual(b.guestId, a.guestId);
+});
+
+test('blessing book: places, conflicts, media sharing, limits, hide and delete', () => {
+  const w = world();
+  const a = w.ok({ action: 'register', name: 'דנה', phone: '0521111111' });
+  const b = w.ok({ action: 'register', name: 'יוסי', phone: '0522222222' });
+  const A = { guestId: a.guestId, token: a.token };
+  const B = { guestId: b.guestId, token: b.token };
+  assert.strictEqual(w.ok({ action: 'book' }).items.length, 0);
+  // a text blessing on place 5, with line breaks kept
+  const r1 = w.ok({ action: 'bless', ...A, slot: 5, text: '  מזל טוב!\r\n\r\n\r\nשתהיו מאושרים  ', font: 'playpen', signature: 'דנה והילדים' });
+  assert.strictEqual(r1.slot, 5);
+  assert.strictEqual(r1.moved, false);
+  let book = w.ok({ action: 'book' });
+  assert.strictEqual(book.items.length, 1);
+  assert.strictEqual(book.items[0].t, 'מזל טוב!\n\nשתהיו מאושרים');
+  assert.strictEqual(book.items[0].f, 'playpen');
+  assert.strictEqual(book.items[0].n, 'דנה והילדים');
+  // a double tap does not add a second one
+  assert.strictEqual(w.ok({ action: 'bless', ...A, slot: 5, text: 'מזל טוב!\n\nשתהיו מאושרים', font: 'playpen' }).existed, true);
+  // someone else took place 5 a moment before: moved to the next free place after it
+  const r2 = w.ok({ action: 'bless', ...B, slot: 5, text: 'אוהבים', font: 'nope' });
+  assert.strictEqual(r2.slot, 6);
+  assert.strictEqual(r2.moved, true);
+  book = w.ok({ action: 'book' });
+  assert.strictEqual(book.items.find(x => x.s === 6).f, 'frank', 'unknown font falls back');
+  // no place given: the first free place in the book
+  assert.strictEqual(w.ok({ action: 'bless', ...B, text: 'עוד ברכה' }).slot, 0);
+  // a photo: upload to the blessings folder, then the blessing shares it with anyone who has the link
+  const st = w.ok({ action: 'startUpload', ...A, kind: 'blessing', name: 'IMG_2.jpg', size: 3000, mime: 'image/jpeg' });
+  const f = w.ctx.GasMock.completeSession(st.sessionUrl);
+  w.ok({ action: 'finishUpload', ...A, uploadId: st.uploadId, fileId: f.id });
+  assert.ok(!w.ctx.GasMock.state().files[f.id].anyone);
+  const r3 = w.ok({ action: 'bless', ...A, slot: 7, text: '', fileId: f.id });
+  assert.ok(w.ctx.GasMock.state().files[f.id].anyone, 'shared after the blessing');
+  book = w.ok({ action: 'book' });
+  const withPic = book.items.find(x => x.id === r3.id);
+  assert.strictEqual(withPic.m, f.id);
+  assert.strictEqual(withPic.mt, 'image');
+  // someone else's file cannot be attached
+  w.err({ action: 'bless', ...B, slot: 9, text: 'x', fileId: f.id }, 'no_file');
+  // a video is allowed only for the book, and up to 150MB
+  const v = w.ok({ action: 'startUpload', ...B, kind: 'blessing', name: 'IMG_3.MOV', size: 80 * 1048576, mime: 'video/quicktime' });
+  assert.ok(v.fileName.endsWith('.mov'), v.fileName);
+  const vf = w.ctx.GasMock.completeSession(v.sessionUrl);
+  w.ok({ action: 'finishUpload', ...B, uploadId: v.uploadId, fileId: vf.id });
+  w.err({ action: 'startUpload', ...B, kind: 'couple', name: 'a.mov', size: 10, mime: 'video/quicktime' }, 'bad_type');
+  w.err({ action: 'startUpload', ...B, kind: 'blessing', name: 'a.mov', size: 151 * 1048576, mime: 'video/quicktime' }, 'bad_size');
+  w.err({ action: 'startUpload', ...B, kind: 'blessing', name: 'a.jpg', size: 41 * 1048576, mime: 'image/jpeg' }, 'bad_size');
+  // 3 per phone (B already has 2)
+  const r4 = w.ok({ action: 'bless', ...B, slot: 10, text: 'סרטון', fileId: vf.id });
+  assert.strictEqual(w.ok({ action: 'book' }).items.find(x => x.id === r4.id).mt, 'video');
+  w.err({ action: 'bless', ...B, slot: 11, text: 'רביעית' }, 'too_many_blessings');
+  w.err({ action: 'bless', ...A, slot: 12, text: '   ' }, 'empty');
+  // delete your own only; a deleted place is free again and does not count
+  w.err({ action: 'unbless', ...A, id: r2.id }, 'no_blessing');
+  w.ok({ action: 'unbless', ...B, id: r2.id });
+  assert.ok(!w.ok({ action: 'book' }).items.some(x => x.id === r2.id));
+  assert.strictEqual(w.ok({ action: 'bless', ...B, slot: 6, text: 'במקום' }).slot, 6);
+  // hidden in the sheet by the couple: not shown in the book
+  const sh = w.ctx.GasMock.state().sheets.find(s => s.name === 'ברכות');
+  const row = sh.data.find(r => r[0] === r1.id);
+  row[10] = 'hidden';
+  w.ctx.GasMock.state().cache = {};
+  assert.ok(!w.ok({ action: 'book' }).items.some(x => x.id === r1.id));
+  // a sheet that is missing (older install) is created on first use
+  w.ctx.GasMock.state().sheets = w.ctx.GasMock.state().sheets.filter(s => s.name !== 'ברכות');
+  w.ctx.GasMock.state().cache = {};
+  assert.strictEqual(w.ok({ action: 'book' }).items.length, 0);
+  assert.ok(w.ctx.GasMock.state().sheets.some(s => s.name === 'ברכות'));
+});
+
+test('blessing book: a long book is cached in parts', () => {
+  const w = world();
+  const people = [];
+  for (let i = 0; i < 40; i++) people.push(w.ok({ action: 'register', name: 'אורח ' + i, phone: '05230000' + String(i).padStart(2, '0') }));
+  const long = 'ברכה ארוכה מאוד '.repeat(62).slice(0, 1000);
+  people.forEach((g, i) => [0, 1, 2].forEach(j => w.ok({ action: 'bless', guestId: g.guestId, token: g.token, slot: i * 3 + j, text: long + i + '-' + j })));
+  const first = w.ok({ action: 'book' });
+  assert.strictEqual(first.items.length, 120);
+  const st = w.ctx.GasMock.state();
+  assert.ok(Number(st.cache.book_n.v) >= 2, 'more than 100KB: several parts');
+  // the cached answer is the same
+  assert.strictEqual(JSON.stringify(w.ok({ action: 'book' }).items), JSON.stringify(first.items));
 });
 
 test('stats and unknown actions', () => {

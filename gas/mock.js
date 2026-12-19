@@ -171,6 +171,14 @@
     const base = 'https://www.googleapis.com/drive/v3/';
     if (url.indexOf(base) === 0) {
       const path = url.slice(base.length);
+      const perm = /^files\/([^/?]+)\/permissions/.exec(path);
+      if (method === 'post' && perm) {
+        const f = S.files[decodeURIComponent(perm[1])];
+        if (!f) return resp(404, '{"error":"notFound"}');
+        const body = JSON.parse(opts.payload || '{}');
+        if (body.type === 'anyone' && body.role === 'reader') f.anyone = true;
+        return resp(200, JSON.stringify({ id: 'anyoneWithLink' }));
+      }
       if (method === 'post' && path.indexOf('files') === 0) {
         const body = JSON.parse(opts.payload || '{}');
         const f = makeFile(body, 0, body.mimeType);
@@ -276,6 +284,8 @@
             S.cache[k] = { v: String(v), exp: Date.now() + (sec || 600) * 1000 };
           },
           remove(k) { delete S.cache[k]; },
+          putAll(o, sec) { Object.keys(o).forEach(k => this.put(k, o[k], sec)); },
+          getAll(keys) { const out = {}; keys.forEach(k => { const v = this.get(k); if (v != null) out[k] = v; }); return out; },
           getAll(keys) {
             const out = {};
             keys.forEach(k => { const v = this.get(k); if (v != null) out[k] = v; });
