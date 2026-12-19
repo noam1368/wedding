@@ -9,7 +9,8 @@ let filter = 'pending';
 const seen = new Set();
 let first = true;
 const opened = new Set();     // rows showing their full details
-let dragging = false;         // a row is being dragged: the list is not redrawn meanwhile
+let dragging = false;         // a finger (or the mouse) is on a row: the list is not redrawn meanwhile
+let lastSig = '';
 let redraw = false;
 
 if (!key) {
@@ -21,8 +22,9 @@ if (!key) {
 async function load() {
   try {
     const r = await api('djList', { key }, { retries: 0 });
-    songs = r.songs; open = r.open;
-    render();
+    // redraw only when something changed, so a row under the DJ's finger is not replaced
+    const sig = JSON.stringify([r.songs, r.open]);
+    if (sig !== lastSig || first) { lastSig = sig; songs = r.songs; open = r.open; render(); }
     $('#upd').textContent = 'עודכן ' + time(new Date().toISOString());
   } catch (err) {
     if (err.code === 'auth') { $('main').innerHTML = '<div class="gate card"><h2>הקישור לא תקין</h2><p class="muted">בקשו מנועם את הקישור הנכון.</p></div>'; return; }
@@ -158,15 +160,17 @@ list.addEventListener('pointerdown', e => {
   const el = e.target.closest('.req');
   if (!el) return;
   drag = { el, fg: el.querySelector('.fg'), id: el.dataset.row, x: e.clientX, y: e.clientY, dx: 0, on: false, pid: e.pointerId };
+  dragging = true;
 });
+function release() { dragging = false; if (redraw) { redraw = false; render(); } }
 list.addEventListener('pointermove', e => {
   if (!drag || e.pointerId !== drag.pid) return;
   const dx = e.clientX - drag.x;
   const dy = e.clientY - drag.y;
   if (!drag.on) {
-    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; } // scrolling the list
+    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { drag = null; release(); return; } // scrolling the list
     if (Math.abs(dx) < 8) return;
-    drag.on = true; dragging = true;
+    drag.on = true;
     drag.el.classList.add('dragging');
     try { drag.el.setPointerCapture(e.pointerId); } catch { /* */ }
   }
@@ -187,20 +191,21 @@ function endDrag(e, cancel) {
   if (!drag || (e && e.pointerId !== drag.pid)) return;
   const d = drag;
   drag = null;
-  if (!d.on) return;
+  if (!d.on) { release(); return; }
   swiped = true; setTimeout(() => { swiped = false; }, 300);
   const go = !cancel && d.armed ? (d.dx > 0 ? 'approved' : 'rejected') : null;
   d.el.classList.add('settle');
   d.fg.style.setProperty('--dx', go ? (d.dx > 0 ? '' : '-') + d.el.offsetWidth + 'px' : '0px');
   setTimeout(() => {
-    dragging = false;
     d.el.classList.remove('dragging', 'settle', 'drag-yes', 'drag-no', 'armed');
-    if (go) setStatus(d.id, go);
-    else { d.fg.style.setProperty('--dx', '0px'); if (redraw) { redraw = false; render(); } }
+    d.fg.style.setProperty('--dx', '0px');
+    dragging = false;
+    if (go) { redraw = false; setStatus(d.id, go); } else release();
   }, 230);
 }
-list.addEventListener('pointerup', e => endDrag(e, false));
-list.addEventListener('pointercancel', e => endDrag(e, true));
+// on the window: a finger lifted outside the list still ends the press
+addEventListener('pointerup', e => endDrag(e, false));
+addEventListener('pointercancel', e => endDrag(e, true));
 $('#q').addEventListener('input', render);
 $('#openBtn').addEventListener('click', async () => {
   const want = !open;
