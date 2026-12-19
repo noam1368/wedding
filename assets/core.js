@@ -3,6 +3,13 @@ import { CONFIG } from './config.js';
 
 export { CONFIG };
 export const DEMO = !CONFIG.API || new URLSearchParams(location.search).has('demo');
+// A link to another page of the site that stays in demo mode (the real system and the demo are the same code).
+export function withDemo(href) {
+  if (!DEMO || !CONFIG.API || !/^[\w.-]+\.html/.test(href)) return href;
+  const [path, hash] = href.split('#');
+  if (/[?&]demo\b/.test(path)) return href;
+  return path + (path.includes('?') ? '&' : '?') + 'demo' + (hash !== undefined ? '#' + hash : '');
+}
 const NS = DEMO ? 'w_demo_' : 'w_';
 const ROOT = new URL('../', import.meta.url).href;
 
@@ -104,6 +111,20 @@ async function seedDemo() {
     const f = GasMock.completeSession(st.sessionUrl);
     demoPost({ action: 'finishUpload', ...as(i), uploadId: st.uploadId, fileId: f.id, thumb: demoThumb(l, h) });
   });
+  // a few blessings in the book, one with a photo (shown from this browser, as there is no Drive in the demo)
+  const st = demoPost({ action: 'startUpload', ...as(1), kind: 'blessing', name: 'demo.jpg', size: 1800000, mime: 'image/jpeg' });
+  const pic = GasMock.completeSession(st.sessionUrl);
+  demoPost({ action: 'finishUpload', ...as(1), uploadId: st.uploadId, fileId: pic.id });
+  store.set('bookMedia', { [pic.id]: demoThumb('נ ♥ מ', 340) });
+  const bless = [
+    [0, 0, 'playpen', 'מיכל', 'נועם ומוריאל היקרים!\nמאחלת לכם בית מלא צחוק, אהבה וטיולים. שתמיד תמצאו זמן לשבת יחד על כוס קפה בבוקר.\nאוהבת המון'],
+    [1, 1, 'frank', 'אורי ומשפחה', 'מזל טוב! שתזכו לבנות בית נאמן בישראל, מלא שמחה ובריאות.', pic.id],
+    [2, 2, 'bellefair', 'שירה', 'לזוג הכי מתוק שאני מכירה. שתמיד תהיו אחד לשנייה הבית.'],
+    [3, 4, 'assistant', 'עמית', 'נועם, אחי, איזה יום! מהיום שהכרת את מוריאל ידעתי שזה זה. מוריאל, תודה שאת משלימה אותו ושאת סובלת את הבדיחות שלו. ' +
+      'מאחל לכם שתמשיכו לצחוק ככה גם בעוד חמישים שנה, שתטיילו בכל העולם, ושהבית שלכם תמיד יהיה פתוח לחברים. ' +
+      'ואם צריך מישהו שיעזור בהזזת ארונות, אתם יודעים למי להתקשר. מזל טוב ענק!'],
+  ];
+  bless.forEach(([i, slot, font, signature, text, fileId]) => demoPost({ action: 'bless', ...as(i), slot, font, signature, text, fileId: fileId || '' }));
 }
 
 // ---- talking to the script ----------------------------------------------------
@@ -333,7 +354,8 @@ export function demoBar(extra = '') {
   const bar = document.createElement('div');
   bar.className = 'demobar';
   bar.innerHTML = '<b>מצב הדגמה:</b> שום דבר לא נשלח באמת. ' + extra +
-    ' <button type="button" class="linkish" id="demoReset">איפוס</button>';
+    ' <a href="demo.html">כל המסכים</a> · <button type="button" class="linkish" id="demoReset">איפוס</button>';
+  bar.querySelectorAll('a[href]').forEach(a => a.setAttribute('href', withDemo(a.getAttribute('href'))));
   document.body.prepend(bar);
   $('#demoReset').addEventListener('click', resetDemo);
 }

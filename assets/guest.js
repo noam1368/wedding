@@ -1,16 +1,14 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
 } from './core.js';
+import { initBook, enterBook } from './book.js';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
-const TITLES = { photos: 'תמונות לזוג', magnet: 'מגנט למזכרת', songs: 'בקשת שיר' };
-const VIEWS = ['home', 'photos', 'magnet', 'songs'];
+const TITLES = { photos: 'תמונות לזוג', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
+const VIEWS = ['home', 'photos', 'magnet', 'songs', 'book'];
 let stopPoll = null;
 
 demoBar('<a href="dj.html#demo">מסך ה-DJ</a> · <a href="photo.html#demo">מסך הצלם</a> · <a href="test.html#demo">בדיקות</a> ·');
-$('#couple').textContent = CONFIG.COUPLE;
-$('#when').textContent = CONFIG.DATE + ' · ' + CONFIG.VENUE;
-$$('.topbar .names').forEach(el => { el.textContent = CONFIG.COUPLE; });
 
 // ---- navigation ---------------------------------------------------------------
 
@@ -24,6 +22,7 @@ function show() {
   if (view === 'songs') stopPoll = every(20000, loadSongs);
   if (view === 'magnet') { stopPoll = every(20000, loadMagnets); store.set('readyAck', Date.now()); $('#magBadge').classList.add('hidden'); }
   if (view === 'photos') renderMine();
+  if (view === 'book') stopPoll = enterBook();
   if (view === 'home') { renderWho(); stopPoll = every(45000, homeStatus); }
   window.scrollTo(0, 0);
 }
@@ -422,4 +421,5 @@ async function requestSong(r) {
 }
 
 // ---- start ----------------------------------------------------------------------
+initBook({ needGuest, handleErr });
 show();

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>הדגמה · נועם ומוריאל</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f7f1ea">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=Frank+Ruhl+Libre:wght@700;900&family=Bellefair&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  header { position: relative; overflow: hidden; text-align: center; padding: calc(56px + env(safe-area-inset-top)) 16px 26px; }
+  header .blossom.tr { top: -6px; right: -34px; width: min(230px, 58vw); }
+  header .names { position: relative; display: flex; align-items: center; justify-content: center; gap: .18em; font: 800 26px/1 'Assistant', sans-serif; letter-spacing: .02em; }
+  header .names .amp { font: 400 1.5em/.7 'Bellefair', serif; }
+  header h1 { position: relative; font: 900 clamp(34px, 10vw, 46px)/1.1 var(--serif); margin-top: 14px; }
+  header p { position: relative; max-width: 520px; margin: 10px auto 0; color: var(--muted); }
+  .links { display: grid; gap: 12px; padding-bottom: 20px; }
+  .link { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: var(--r); background: var(--card); border: 1px solid var(--line);
+    box-shadow: var(--shadow); color: var(--ink); text-decoration: none; }
+  .link b { display: block; font: 700 20px/1.2 var(--serif); }
+  .link small { display: block; color: var(--muted); font-size: 15px; line-height: 1.35; margin-top: 2px; }
+  .link .go { margin-inline-start: auto; color: var(--green); font-size: 26px; line-height: 1; }
+  .note { margin: 10px 0 30px; }
+  .note li + li { margin-top: 6px; }
+</style>
+</head>
+<body class="inv">
+<header>
+  <img class="blossom tr" src="assets/blossom-tr.svg" alt="" aria-hidden="true">
+  <div class="names" dir="ltr">NOAM <span class="amp">&amp;</span> MORIEL</div>
+  <h1>מצב הדגמה</h1>
+  <p>כאן אפשר לנסות את כל המערכת בלי לשלוח שום דבר באמת. זה אותו קוד בדיוק כמו המערכת האמיתית, אז כל עדכון מופיע גם כאן מיד.</p>
+</header>
+<main class="wrap">
+  <nav class="links" aria-label="מסכי ההדגמה">
+    <a class="link" href="index.html?demo"><span><b>דף האורחים</b><small>מה שהאורחים רואים כשהם סורקים את ה-QR</small></span><span class="go" aria-hidden="true">‹</span></a>
+    <a class="link" href="dj.html?demo#demo"><span><b>מסך ה-DJ</b><small>בקשות השירים, אישור ודחייה</small></span><span class="go" aria-hidden="true">‹</span></a>
+    <a class="link" href="photo.html?demo#demo"><span><b>מסך הצלם</b><small>תור המגנטים, הורדה וסימון "הודפס"</small></span><span class="go" aria-hidden="true">‹</span></a>
+    <a class="link" href="test.html?demo#demo"><span><b>דף הבדיקות</b><small>בדיקות מהירות, פורמט ועומס</small></span><span class="go" aria-hidden="true">‹</span></a>
+  </nav>
+  <div class="card note">
+    <h3>כדאי לדעת</h3>
+    <ul>
+      <li>הנתונים של ההדגמה נשמרים רק בדפדפן הזה. מה שעושים בלשונית אחת (למשל בקשת שיר) מופיע בלשונית אחרת באותו דפדפן (למשל במסך ה-DJ).</li>
+      <li>אפשר לשלוח את הקישור הזה לספקים כדי שיתנסו לפני החתונה. אצל כל אחד ההדגמה נפרדת.</li>
+      <li>אין כאן חיבור ל-Google: תמונות לא עולות ל-Drive, וסרטונים בספר הברכות לא מתנגנים.</li>
+    </ul>
+    <button type="button" class="btn" id="reset">איפוס ההדגמה</button>
+  </div>
+</main>
+<script type="module">
+  import { resetDemo } from './assets/core.js';
+  document.getElementById('reset').addEventListener('click', resetDemo);
+</script>
+</body>
+</html>

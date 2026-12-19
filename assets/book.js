@@ -1,0 +1,481 @@
+// The blessing book on the guest page: everyone reads everyone's blessings, page by page,
+// and writes theirs in a free place. Two places on each page. Photos and videos are kept in Drive.
+import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb } from './core.js';
+
+const PER_PAGE = 2;
+const MIN_PAGES = 8;
+const MAX_VIDEO_SEC = 30;
+const MAX_VIDEO_MB = 150;
+const MAX_IMAGE_MB = 40;
+const FONT_NAMES = ['frank', 'bellefair', 'assistant', 'playpen'];
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let data = { items: [], max: 1000, mine: 3 };
+let bySlot = new Map();
+let cur = 0;          // the open page: 0 is the cover
+let turning = false;
+let turnSeq = 0;
+let loaded = false;
+let hooks = {};       // needGuest, handleErr from the guest page
+const pending = { slot: 0, file: null, fileId: '', kind: '', local: '', url: '' };
+let sending = false;
+
+const stage = () => $('#bookStage');
+const meId = () => (guest() || {}).guestId || '';
+const fontOk = f => (FONT_NAMES.includes(f) ? f : 'frank');
+const driveImg = (id, w) => 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + w;
+const driveImg2 = (id, w) => 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(id) + '=w' + w;
+const mediaCache = () => store.get('bookMedia', {});
+
+function cacheMedia(id, url) {
+  if (!id || !url) return;
+  const m = mediaCache();
+  m[id] = url;
+  let keys = Object.keys(m);
+  while (keys.length > 12) { delete m[keys.shift()]; }
+  while (!store.set('bookMedia', m) && keys.length) { delete m[keys.shift()]; }
+}
+
+function setData(r) {
+  data = { items: r.items || [], max: r.max || 1000, mine: r.mine || 3 };
+  bySlot = new Map();
+  data.items.slice().sort((a, b) => (a.at < b.at ? -1 : 1)).forEach(it => { if (!bySlot.has(it.s)) bySlot.set(it.s, it); });
+}
+
+function contentPages() {
+  let last = -1;
+  bySlot.forEach((_, s) => { if (s > last) last = s; });
+  return Math.max(MIN_PAGES, Math.floor(last / PER_PAGE) + 2);
+}
+const totalPages = () => 1 + contentPages();
+const pageOfSlot = s => Math.floor(s / PER_PAGE) + 1;
+function firstFree(from = 0) { let s = from; while (bySlot.has(s)) s++; return s; }
+const mine = () => data.items.filter(it => it.g && it.g === meId()).sort((a, b) => a.s - b.s);
+
+// ---- drawing the pages ---------------------------------------------------------
+
+function mediaHtml(it, w, cls = '') {
+  const local = mediaCache()[it.m];
+  const src = local || driveImg(it.m, w);
+  const img = '<img class="dimg" data-id="' + esc(it.m) + '" data-w="' + w + '" src="' + esc(src) + '" alt="' +
+    (it.mt === 'video' ? 'סרטון' : 'תמונה') + ' מהברכה של ' + esc(it.n) + '" loading="lazy" referrerpolicy="no-referrer">';
+  return '<div class="media ' + cls + '">' + img + (it.mt === 'video' ? '<span class="play" aria-hidden="true"><svg><use href="#i-play"/></svg></span>' : '') + '</div>';
+}
+
+function slotHtml(s) {
+  const it = bySlot.get(s);
+  const p = pageOfSlot(s);
+  if (!it) {
+    return '<button type="button" class="slot empty" data-s="' + s + '" data-write="' + s + '" aria-label="מקום פנוי בעמוד ' + p + '. כתבו כאן ברכה">' +
+      '<span class="plus" aria-hidden="true">+</span><b>מקום פנוי</b><small>כתבו כאן ברכה</small></button>';
+  }
+  const own = it.g && it.g === meId();
+  return '<button type="button" class="slot filled" data-s="' + s + '" data-open="' + esc(it.id) + '" aria-label="ברכה מאת ' + esc(it.n) + ', לקריאה">' +
+    (own ? '<span class="mine">שלך</span>' : '') +
+    (it.m ? mediaHtml(it, 700, it.t ? '' : 'tall') : '') +
+    (it.t ? '<p class="txt f-' + fontOk(it.f) + '" dir="auto">' + esc(it.t) + '</p>' : '') +
+    '<span class="sig">— ' + esc(it.n) + '</span></button>';
+}
+
+function coverHtml() {
+  const n = data.items.length;
+  return '<img class="blossom tr" src="assets/blossom-tr.svg" alt="" aria-hidden="true">' +
+    '<img class="blossom bl" src="assets/blossom-bl.svg" alt="" aria-hidden="true">' +
+    '<p class="kicker">ספר הברכות של</p>' +
+    '<div class="names" dir="ltr">NOAM <span class="amp">&amp;</span> MORIEL</div>' +
+    '<p class="date" dir="ltr">27.12.26</p>' +
+    '<h2>ספר הברכות</h2>' +
+    '<p class="lead">דפדפו, קראו את הברכות של כולם, ומצאו מקום פנוי לברכה שלכם.</p>' +
+    '<button type="button" class="btn primary" data-free="1">למקום הפנוי</button>' +
+    '<p class="sofar">' + (!loaded ? 'טוען את הספר…' : n ? 'כבר נכתבו ' + n + ' ברכות' : 'עוד אין ברכות. תהיו הראשונים!') + '</p>';
+}
+
+function makePage(i) {
+  const el = document.createElement('div');
+  if (i === 0) {
+    el.className = 'page cover';
+    el.innerHTML = coverHtml();
+  } else {
+    const a = (i - 1) * PER_PAGE;
+    el.className = 'page';
+    el.innerHTML = '<div class="slots">' + slotHtml(a) + slotHtml(a + 1) + '</div><span class="pno">' + i + '</span>';
+  }
+  el.dataset.page = i;
+  return el;
+}
+
+function updateNav() {
+  const total = totalPages();
+  $('#bookPrev').disabled = cur <= 0;
+  $('#bookNext').disabled = cur >= total - 1;
+  $('#bookPos').textContent = cur === 0 ? 'כריכה' : 'עמוד ' + cur + ' מתוך ' + (total - 1);
+  $('#bookCount').textContent = loaded ? data.items.length + ' ברכות בספר' : '';
+  $('#bookMine').classList.toggle('hidden', !mine().length);
+  $('#bookMine').textContent = mine().length > 1 ? 'הברכות שלי' : 'הברכה שלי';
+}
+
+function render() {
+  cur = Math.min(cur, totalPages() - 1);
+  stage().replaceChildren(makePage(cur));
+  updateNav();
+}
+
+function glow(s) {
+  const el = stage().querySelector('.page:not(.turn-out) [data-s="' + s + '"]');
+  if (!el) return;
+  el.classList.remove('glow');
+  void el.offsetWidth;
+  el.classList.add('glow');
+  el.focus({ preventScroll: true });
+}
+
+// Hebrew book: going forward the open page turns over to the right; going back it comes back from the right.
+function turn(to, after) {
+  const total = totalPages();
+  to = Math.max(0, Math.min(total - 1, to));
+  if (turning) return;
+  if (to === cur) { render(); if (after) after(); return; }
+  const forward = to > cur;
+  const st = stage();
+  const old = st.querySelector('.page');
+  const neu = makePage(to);
+  cur = to;
+  updateNav();
+  if (!old || reduced()) { st.replaceChildren(neu); if (after) after(); return; }
+  turning = true;
+  const my = ++turnSeq;
+  let finished = false;
+  const done = () => { if (finished) return; finished = true; turning = false; if (after) after(); };
+  if (forward) {
+    neu.classList.add('under');
+    st.prepend(neu);
+    old.classList.add('turn-out');
+    old.addEventListener('animationend', () => { old.remove(); neu.classList.remove('under'); done(); }, { once: true });
+  } else {
+    neu.classList.add('turn-in');
+    st.append(neu);
+    neu.addEventListener('animationend', () => { old.remove(); neu.classList.remove('turn-in'); done(); }, { once: true });
+  }
+  // in case the animation never ends (a hidden tab): finish this turn, and only this one
+  setTimeout(() => { if (!finished && my === turnSeq) { st.replaceChildren(makePage(cur)); done(); } }, 1400);
+}
+const next = () => turn(cur + 1);
+const prev = () => turn(cur - 1);
+
+function goFree() {
+  const s = firstFree();
+  turn(pageOfSlot(s), () => glow(s));
+}
+
+let mineIdx = -1;
+function goMine() {
+  const list = mine();
+  if (!list.length) return;
+  mineIdx = (mineIdx + 1) % list.length;
+  const s = list[mineIdx].s;
+  turn(pageOfSlot(s), () => glow(s));
+}
+
+// ---- loading -------------------------------------------------------------------
+
+async function loadBook() {
+  let r;
+  try { r = await api('book', {}, { retries: 0 }); } catch (err) {
+    if (!loaded) toast(err.message, 'err');
+    return;
+  }
+  const before = JSON.stringify(data.items);
+  setData(r);
+  const first = !loaded;
+  loaded = true;
+  if (first || JSON.stringify(data.items) !== before) {
+    if (!turning && $('#bview').classList.contains('hidden')) render(); else updateNav();
+  }
+}
+
+// ---- writing a blessing ----------------------------------------------------------
+
+function currentFont() { return ($('input[name=bfont]:checked') || {}).value || 'frank'; }
+
+function setFont(f) {
+  f = fontOk(f);
+  document.querySelectorAll('input[name=bfont]').forEach(i => { i.checked = i.value === f; i.closest('.fontopt').classList.toggle('on', i.checked); });
+  $('#blessText').className = 'f-' + f;
+}
+
+function saveDraft() { store.set('blessDraft', { text: $('#blessText').value, font: currentFont(), sig: $('#blessSig').value }); }
+
+function countChars() {
+  const n = $('#blessText').value.length;
+  $('#blessCount').textContent = n + '/' + data.max;
+}
+
+function clearMedia() {
+  if (pending.url) URL.revokeObjectURL(pending.url);
+  Object.assign(pending, { file: null, fileId: '', kind: '', local: '', url: '' });
+  $('#blessMedia').classList.add('hidden');
+  $('#blessMedia').innerHTML = '';
+  $('#blessPick').classList.remove('hidden');
+}
+
+function openCompose(slot) {
+  if (!hooks.needGuest(() => openCompose(slot))) return;
+  if (mine().length >= data.mine) { toast('אפשר לכתוב עד ' + data.mine + ' ברכות מאותו טלפון', 'err'); return; }
+  pending.slot = slot;
+  const d = store.get('blessDraft', null) || {};
+  $('#blessText').value = d.text || '';
+  $('#blessSig').value = d.sig || (guest() || {}).name || '';
+  setFont(d.font || 'frank');
+  countChars();
+  $('#blessWhere').textContent = 'הברכה תיכנס למקום הפנוי בעמוד ' + pageOfSlot(slot) + '.';
+  $('#blessBar').classList.add('hidden');
+  $('#bless').classList.remove('hidden');
+  setTimeout(() => $('#blessText').focus(), 80);
+}
+
+function closeCompose() {
+  if (sending) return;
+  saveDraft();
+  $('#bless').classList.add('hidden');
+}
+
+function videoInfo(file) {
+  return new Promise(resolve => {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement('video');
+    let finished = false;
+    const end = (out) => { if (finished) return; finished = true; resolve(Object.assign({ url }, out)); };
+    v.preload = 'metadata'; v.muted = true; v.playsInline = true;
+    v.onloadedmetadata = () => {
+      const duration = v.duration;
+      // a frame for the page, so the guest sees it at once (Drive takes a while to make one)
+      v.onseeked = () => {
+        try {
+          const s = Math.min(1, 480 / Math.max(v.videoWidth, v.videoHeight));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(v.videoWidth * s)); c.height = Math.max(1, Math.round(v.videoHeight * s));
+          c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+          end({ duration, poster: c.toDataURL('image/jpeg', 0.72) });
+        } catch { end({ duration, poster: '' }); }
+      };
+      try { v.currentTime = Math.min(0.2, (duration || 1) / 2); } catch { end({ duration, poster: '' }); }
+      setTimeout(() => end({ duration, poster: '' }), 2500);
+    };
+    v.onerror = () => end({ duration: NaN, poster: '' });
+    setTimeout(() => end({ duration: NaN, poster: '' }), 6000);
+    v.src = url;
+  });
+}
+
+async function pickMedia(file) {
+  if (!file) return;
+  const isVideo = /^video\//.test(file.type) || /\.(mov|mp4|m4v|webm|3gp)$/i.test(file.name || '');
+  const maxMb = isVideo ? MAX_VIDEO_MB : MAX_IMAGE_MB;
+  if (file.size > maxMb * 1048576) { toast('הקובץ גדול מדי (' + mb(file.size) + '). אפשר עד ' + maxMb + 'MB', 'err'); return; }
+  clearMedia();
+  if (isVideo) {
+    const info = await videoInfo(file);
+    if (info.duration > MAX_VIDEO_SEC + 1) {
+      URL.revokeObjectURL(info.url);
+      toast('הסרטון ארוך מדי (' + Math.round(info.duration) + ' שניות). אפשר עד ' + MAX_VIDEO_SEC + ' שניות', 'err');
+      return;
+    }
+    Object.assign(pending, { file, kind: 'video', local: info.poster, url: info.url });
+    $('#blessMedia').innerHTML = '<div class="mprev"><video src="' + info.url + '" controls playsinline muted preload="metadata"></video>' +
+      '<button type="button" class="rm" data-rm="1" aria-label="הסרת הסרטון">×</button></div>';
+  } else {
+    const [big, small] = await Promise.all([thumbOf(file, 1000, 0.85), thumbOf(file, 560, 0.74)]);
+    Object.assign(pending, { file, kind: 'image', local: small ? small.url : '' });
+    $('#blessMedia').innerHTML = '<div class="mprev">' + (big ? '<img src="' + big.url + '" alt="התמונה שנבחרה">' : '<p class="empty">' + esc(file.name || 'תמונה') + '</p>') +
+      '<button type="button" class="rm" data-rm="1" aria-label="הסרת התמונה">×</button></div>';
+  }
+  $('#blessMedia').classList.remove('hidden');
+  $('#blessPick').classList.add('hidden');
+}
+
+async function send(e) {
+  e.preventDefault();
+  if (sending) return;
+  const text = $('#blessText').value.trim();
+  const font = currentFont();
+  const signature = $('#blessSig').value.trim() || (guest() || {}).name || '';
+  if (!text && !pending.file) { toast('כתבו ברכה או צרפו תמונה', 'err'); $('#blessText').focus(); return; }
+  if (!hooks.needGuest()) return;
+  sending = true;
+  saveDraft();
+  const btn = $('#blessGo');
+  btn.disabled = true; $('#blessCancel').disabled = true;
+  try {
+    if (pending.file && !pending.fileId) {
+      btn.textContent = 'שולח את ה' + (pending.kind === 'video' ? 'סרטון' : 'תמונה') + '…';
+      $('#blessBar').classList.remove('hidden');
+      const r = await upload(pending.file, 'blessing', { onProgress: p => { $('#blessBar > i').style.width = Math.round(p * 100) + '%'; } });
+      pending.fileId = r.fileId;
+      cacheMedia(r.fileId, pending.local);
+    }
+    btn.textContent = 'מוסיף לספר…';
+    const out = await api('bless', { ...creds(), slot: pending.slot, text, font, signature, fileId: pending.fileId || '' }, { retries: 2 });
+    // shown at once, before the next refresh from the server
+    if (!data.items.some(it => it.id === out.id)) {
+      data.items.push({ id: out.id, s: out.slot, g: meId(), n: signature, t: text.slice(0, data.max), f: font, m: pending.fileId || '', mt: pending.fileId ? pending.kind : '', at: new Date().toISOString() });
+      setData(data);
+    }
+    store.del('blessDraft');
+    sending = false;
+    clearMedia();
+    $('#bless').classList.add('hidden');
+    toast(out.moved ? 'המקום נתפס רגע לפניכם, אז הברכה נכנסה למקום הפנוי הבא' : out.existed ? 'הברכה כבר בספר' : 'הברכה נכנסה לספר. תודה!', 'ok');
+    turn(pageOfSlot(out.slot), () => glow(out.slot));
+    setTimeout(loadBook, 1500);
+  } catch (err) {
+    hooks.handleErr(err);
+    if (err.code === 'too_many_blessings') { sending = false; $('#bless').classList.add('hidden'); }
+  } finally {
+    sending = false;
+    btn.disabled = false; btn.textContent = 'הוספה לספר';
+    $('#blessCancel').disabled = false;
+    $('#blessBar').classList.add('hidden');
+  }
+}
+
+// ---- reading one blessing --------------------------------------------------------
+
+function openView(id) {
+  const it = data.items.find(x => x.id === id);
+  if (!it) return;
+  const own = it.g && it.g === meId();
+  let media = '';
+  if (it.m && it.mt === 'video') {
+    const poster = mediaCache()[it.m] || driveImg(it.m, 900);
+    media = '<div class="vmedia"><button type="button" class="vposter" data-play="' + esc(it.m) + '" aria-label="ניגון הסרטון">' +
+      '<img class="dimg" data-id="' + esc(it.m) + '" data-w="900" src="' + esc(poster) + '" alt="סרטון מהברכה של ' + esc(it.n) + '" referrerpolicy="no-referrer">' +
+      '<span class="play" aria-hidden="true"><svg><use href="#i-play"/></svg></span></button></div>';
+  } else if (it.m) {
+    const local = mediaCache()[it.m];
+    media = '<div class="vmedia"><img class="dimg" data-id="' + esc(it.m) + '" data-w="1600" src="' + esc(local && DEMO ? local : driveImg(it.m, 1600)) +
+      '" alt="תמונה מהברכה של ' + esc(it.n) + '" referrerpolicy="no-referrer"></div>';
+  }
+  $('#bviewBody').innerHTML = media +
+    (it.t ? '<p class="full f-' + fontOk(it.f) + '" dir="auto">' + esc(it.t) + '</p>' : '') +
+    '<p class="vsig">— ' + esc(it.n) + '</p><p class="vwhen muted small">' + esc(time(it.at)) + ' · עמוד ' + pageOfSlot(it.s) + '</p>' +
+    '<div class="btnrow">' + (own ? '<button type="button" class="btn" data-del="' + esc(it.id) + '">מחיקת הברכה</button>' : '') +
+    '<button type="button" class="btn primary" data-close="1">סגירה</button></div>' +
+    (it.mt === 'video' ? '<p class="vnote muted small">אם הסרטון לא מתנגן, Google עוד מכין אותו. נסו שוב בעוד כמה דקות.</p>' : '');
+  $('#bview').classList.remove('hidden');
+  const c = $('#bviewBody [data-close]');
+  if (c) c.focus({ preventScroll: true });
+}
+
+function closeView() {
+  $('#bview').classList.add('hidden');
+  $('#bviewBody').innerHTML = ''; // stops a playing video
+  render();
+}
+
+async function del(btn) {
+  if (!btn.dataset.sure) {
+    btn.dataset.sure = '1';
+    btn.textContent = 'בטוח? למחוק מהספר';
+    btn.classList.add('danger');
+    return;
+  }
+  btn.disabled = true;
+  try {
+    await api('unbless', { ...creds(), id: btn.dataset.del });
+    data.items = data.items.filter(x => x.id !== btn.dataset.del);
+    setData(data);
+    toast('הברכה נמחקה מהספר', 'ok');
+    closeView();
+  } catch (err) {
+    btn.disabled = false;
+    hooks.handleErr(err);
+  }
+}
+
+// ---- wiring ------------------------------------------------------------------------
+
+export function initBook(h) {
+  hooks = h;
+  const st = stage();
+  let sx = null; let sy = 0; let swiped = false;
+  st.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; sx = e.clientX; sy = e.clientY; });
+  st.addEventListener('pointercancel', () => { sx = null; });
+  st.addEventListener('pointerup', e => {
+    if (sx == null) return;
+    const dx = e.clientX - sx; const dy = e.clientY - sy;
+    sx = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+      swiped = true; setTimeout(() => { swiped = false; }, 400);
+      if (dx > 0) next(); else prev(); // in a Hebrew book the next page is on the left: pull it to the right
+    }
+  });
+  st.addEventListener('click', e => {
+    if (swiped) { e.preventDefault(); return; }
+    const w = e.target.closest('[data-write]');
+    const o = e.target.closest('[data-open]');
+    if (e.target.closest('[data-free]')) goFree();
+    else if (w) openCompose(Number(w.dataset.write));
+    else if (o) openView(o.dataset.open);
+  });
+  $('#bookNext').addEventListener('click', next);
+  $('#bookPrev').addEventListener('click', prev);
+  $('#bookFree').addEventListener('click', goFree);
+  $('#bookMine').addEventListener('click', goMine);
+  document.addEventListener('keydown', e => {
+    if (document.body.dataset.view !== 'book') return;
+    if (e.key === 'Escape') { if (!$('#bview').classList.contains('hidden')) closeView(); else if (!$('#bless').classList.contains('hidden')) closeCompose(); return; }
+    if (!$('#bview').classList.contains('hidden') || !$('#bless').classList.contains('hidden')) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '')) return;
+    if (e.key === 'ArrowLeft') next();
+    if (e.key === 'ArrowRight') prev();
+  });
+
+  // a picture from Drive that cannot be shown: try the other address, then a note
+  document.addEventListener('error', e => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement) || !img.classList.contains('dimg')) return;
+    if (!img.dataset.tried && !img.src.startsWith('data:')) {
+      img.dataset.tried = '1';
+      img.src = driveImg2(img.dataset.id, img.dataset.w || 800);
+    } else {
+      const span = document.createElement('span');
+      span.className = 'noimg';
+      span.textContent = 'התמונה עוד בדרך';
+      img.replaceWith(span);
+    }
+  }, true);
+
+  $('#blessForm').addEventListener('submit', send);
+  $('#blessCancel').addEventListener('click', closeCompose);
+  $('#bless').addEventListener('click', e => {
+    if (e.target.id === 'bless') closeCompose();
+    if (e.target.closest('[data-rm]')) clearMedia();
+  });
+  document.querySelectorAll('input[name=bfont]').forEach(i => i.addEventListener('change', () => { setFont(i.value); saveDraft(); }));
+  $('#blessText').addEventListener('input', () => { countChars(); saveDraft(); });
+  $('#blessSig').addEventListener('input', saveDraft);
+  $('#blessPick').addEventListener('click', () => $('#blessFile').click());
+  $('#blessFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; pickMedia(f); });
+
+  $('#bview').addEventListener('click', e => {
+    if (e.target.id === 'bview' || e.target.closest('[data-close]')) { closeView(); return; }
+    const d = e.target.closest('[data-del]');
+    if (d) { del(d); return; }
+    const p = e.target.closest('[data-play]');
+    if (p) {
+      if (DEMO) { toast('בהדגמה אין סרטונים אמיתיים'); return; }
+      const f = document.createElement('iframe');
+      f.src = 'https://drive.google.com/file/d/' + encodeURIComponent(p.dataset.play) + '/preview';
+      f.allow = 'autoplay; fullscreen';
+      f.setAttribute('allowfullscreen', '');
+      f.title = 'סרטון מהברכה';
+      p.replaceWith(f);
+    }
+  });
+}
+
+// Called when the guest opens the book. Returns a function that stops the refreshing.
+export function enterBook() {
+  if (!stage().firstChild) render();
+  return every(30000, loadBook);
+}

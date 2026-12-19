@@ -74,6 +74,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn.big { min-height: 58px; font-size: 19px; }
 .btn.small { min-height: 40px; padding: 6px 14px; font-size: 15px; }
 .btn[disabled] { opacity: .55; cursor: default; }
+.btn.danger { border-color: var(--no); color: var(--no); }
 .btn svg { width: 22px; height: 22px; flex: none; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .linkish { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font-weight: 700; }
@@ -153,3 +154,50 @@ label.field > span { display: block; font-weight: 700; margin-bottom: 4px; }
 .modal li + li { margin-top: 5px; }
 .modal .x { position: absolute; top: 12px; inset-inline-end: 12px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--soft); color: var(--ink); font-size: 22px; cursor: pointer; }
 .modal .ok { margin-top: 18px; }
+
+/* ---- the guest page in the invitation's look: cream paper, cherry blossom, sage and coral ---- */
+body.inv {
+  --bg: #f7f1ea;
+  --card: #fffcf8;
+  --ink: #2b231f;
+  --muted: #6c5e55;
+  --line: #eadfd4;
+  --green: #b4543f;       /* buttons and links: the coral of the date on the invitation, dark enough for white text */
+  --green-2: #d9826d;
+  --on-green: #ffffff;
+  --band: #f7f1ea;
+  --band-ink: #2b231f;
+  --gold: #b4543f;
+  --soft: #f7e6e0;
+  --sage: #7d8c71;
+  --ok-bg: #e4efe1; --ok: #3a7449;
+  --no-bg: #f8e0db; --no: #b2412e;
+  --wait-bg: #efe8e1; --wait: #6c645d;
+  --shadow: 0 1px 2px rgba(80, 50, 35, .05), 0 6px 18px rgba(80, 50, 35, .07);
+  --serif: 'Frank Ruhl Libre', 'Times New Roman', serif;
+}
+@media (prefers-color-scheme: dark) {
+  body.inv {
+    --bg: #1b1613;
+    --card: #261f1b;
+    --ink: #f3ebe4;
+    --muted: #bcaea3;
+    --line: #3a302a;
+    --green: #ec9a84;
+    --green-2: #ec9a84;
+    --on-green: #1b1613;
+    --band: #1b1613;
+    --band-ink: #f3ebe4;
+    --gold: #ec9a84;
+    --soft: #33261f;
+    --sage: #a9b89d;
+    --ok-bg: #1f3324; --ok: #8fd19c;
+    --no-bg: #3d211b; --no: #f29a88;
+    --wait-bg: #2a231f; --wait: #b9aca2;
+    --shadow: none;
+  }
+}
+body.inv .sheet h2, body.inv h3 { font-family: var(--serif); }
+body.inv .toast { font-weight: 600; }
+.blossom { position: absolute; pointer-events: none; user-select: none; }
+@media (prefers-color-scheme: dark) { .blossom { opacity: .5; } }
