@@ -41,6 +41,7 @@ export const creds = () => { const g = guest(); return g ? { guestId: g.guestId,
 // ---- demo mode: the real server code runs in this browser -------------------
 
 let demoReady = null;
+const DEMO_SEED = 2; // raise when the sample content changes
 function loadScript(src) {
   return new Promise((res, rej) => {
     const s = document.createElement('script');
@@ -64,11 +65,16 @@ export function demo() {
       await loadScript(ROOT + 'gas/Code.js');
       let saved = null;
       try { saved = JSON.parse(localStorage.getItem('w_demo_world') || 'null'); } catch { /* */ }
+      // new sample content (like the blessing book): start the demo over, once
+      if (saved && store.get('demoSeed') !== DEMO_SEED) {
+        Object.keys(localStorage).filter(k => k.startsWith('w_demo_')).forEach(k => localStorage.removeItem(k));
+        saved = null;
+      }
       GasMock.install(saved);
       if (!saved) setup();
       const P = PropertiesService.getScriptProperties();
       ['DJ_KEY', 'PHOTO_KEY', 'ADMIN_KEY'].forEach(k => P.setProperty(k, 'demo'));
-      if (!saved) await seedDemo();
+      if (!saved) { await seedDemo(); store.set('demoSeed', DEMO_SEED); }
       saveDemo();
     })();
   }
