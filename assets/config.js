@@ -3,7 +3,7 @@ export const CONFIG = {
   // הכתובת של הסקריפט ב-Google (מסתיימת ב-/exec). כל עוד היא ריקה, האתר עובד במצב הדגמה.
   API: 'https://script.google.com/macros/s/AKfycbw-VN5XFQdWlWisyMVtNGfDI526vC1vHiiH_03-Yubrn5uH59ENd2MD3MbTavOvjVBr/exec',
   // קישור למתנה (המערכת של רן). כל עוד הוא ריק, הכפתור מראה "בקרוב".
-  PAY_URL: '',
+  PAY_URL: 'https://gift4event.com/noam-and-moriel-WYFU',
   COUPLE: 'נועם ומוריאל',
   DATE: '27.12.2026',
   VENUE: 'ירוק על המים',
