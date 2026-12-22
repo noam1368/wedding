@@ -9,7 +9,7 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-19.2';
+const VERSION = '2026-12-22.1';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
@@ -926,6 +926,11 @@ const PRINT_FILES = [
     key: 'PRINT_TABLE_QR', label: 'שלט QR לשולחנות (להדפסה)', src: 'print/table-qr.pdf', preview: 'print/table-qr-preview.jpg',
     name: 'שלט QR לשולחנות - A5 148x210mm - בריסטול 300 גרם מט - צד אחד - עותק לכל שולחן ולעמדת המגנטים.pdf',
     how: 'A5 (14.8×21 ס"מ), בריסטול 300 גרם מט (מט ולא מבריק, כדי שהתאורה באולם לא תסנוור את המצלמה), צד אחד, חיתוך לגודל. עותק לכל שולחן ועוד כמה לעמדת המגנטים, לבר ולכניסה. לסמן בסטנד A5 שקוף.',
+  },
+  {
+    key: 'PRINT_GIFT', label: 'שלט מתנה ליד הכספת (להדפסה)', src: 'print/gift-sign.pdf', preview: 'print/gift-sign-preview.jpg',
+    name: 'שלט מתנה ליד הכספת - A5 148x210mm - בריסטול 300 גרם מט - צד אחד - 1-2 עותקים.pdf',
+    how: 'A5 (14.8×21 ס"מ), בריסטול 300 גרם מט, צד אחד, חיתוך לגודל. עותק אחד ליד הכספת (ועוד אחד לכניסה, אם רוצים), בסטנד A5 שקוף. ה-QR מוביל לדף המתנה של רן (Gift4Event).',
   },
 ];
 
