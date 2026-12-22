@@ -1,5 +1,6 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
+  ringHtml, setRing, sleep,
 } from './core.js';
 import { initBook, enterBook } from './book.js';
 
@@ -29,6 +30,20 @@ function show() {
 addEventListener('hashchange', show);
 
 function $$(s) { return [...document.querySelectorAll(s)]; }
+
+// Wi-Fi of the venue, with a button that copies the password
+if (CONFIG.WIFI && CONFIG.WIFI.name) {
+  $('#wifiName').textContent = CONFIG.WIFI.name;
+  $('#wifiPass').textContent = CONFIG.WIFI.pass;
+  $('#wifiCopy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(CONFIG.WIFI.pass); }
+    catch {
+      const t = document.createElement('textarea'); t.value = CONFIG.WIFI.pass; document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); } catch { /* */ } t.remove();
+    }
+    toast('הסיסמה הועתקה', 'ok');
+  });
+} else document.querySelector('.wifi').parentElement.remove();
 
 const gift = $('#giftTile');
 if (/^https:\/\//.test(CONFIG.PAY_URL)) gift.href = CONFIG.PAY_URL;
@@ -138,9 +153,10 @@ function itemHtml(it) {
   const img = it.thumb ? '<img class="thumb" alt="" src="' + it.thumb.url + '">' : '<span class="thumb"><svg><use href="#i-photo"/></svg></span>';
   const extra = it.state === 'err'
     ? '<span class="small muted">' + esc(it.err) + '</span><button type="button" class="btn small" data-retry="' + it.id + '">לנסות שוב</button>'
-    : '<div class="bar"><i style="width:' + Math.round((it.state === 'done' ? 1 : it.p) * 100) + '%"></i></div>';
+    : '';
+  const ring = it.state === 'wait' ? '' : ringHtml(it.p, it.state === 'done' ? 'done' : it.state === 'err' ? 'err' : 'up');
   return '<li class="item ' + it.state + '" id="' + it.id + '">' + img + '<div class="mid"><span class="name">' + esc(it.file.name || 'תמונה') +
-    '</span><span class="state">' + STATE_TEXT[it.state] + '</span>' + extra + '</div></li>';
+    '</span><span class="state">' + STATE_TEXT[it.state] + '</span>' + extra + '</div>' + ring + '</li>';
 }
 function renderQueue() { $('#upList').innerHTML = queue.slice().reverse().map(itemHtml).join(''); }
 function renderItem(it) {
@@ -148,8 +164,7 @@ function renderItem(it) {
   if (el) el.outerHTML = itemHtml(it); else renderQueue();
 }
 function renderProgress(it) {
-  const bar = document.querySelector('#' + it.id + ' .bar > i');
-  if (bar) bar.style.width = Math.round(it.p * 100) + '%';
+  setRing(document.querySelector('#' + it.id + ' .ring'), it.p);
 }
 function renderSummary() {
   const done = queue.filter(x => x.state === 'done').length;
@@ -200,7 +215,7 @@ $('#pickMag').addEventListener('change', async e => {
   $('#magImg').src = pv ? pv.url : '';
   $('#magImg').alt = pv ? 'התמונה שנבחרה' : (magFile.name || 'התמונה שנבחרה');
   $('#magPreview').classList.remove('hidden');
-  $('#magBar').classList.add('hidden');
+  $('#magRing').classList.add('hidden');
   $('#pickMagBtn').classList.add('hidden');
   $('#magPreview').scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
@@ -208,6 +223,7 @@ $('#magCancel').addEventListener('click', resetMag);
 function resetMag() {
   if (magBusy) return;
   magFile = null;
+  $('#magRing').classList.add('hidden');
   $('#magPreview').classList.add('hidden');
   $('#pickMagBtn').classList.remove('hidden');
 }
@@ -218,10 +234,13 @@ $('#magSend').addEventListener('click', async () => {
   const btn = $('#magSend');
   btn.disabled = true; btn.textContent = 'שולח…';
   $('#magCancel').disabled = true;
-  $('#magBar').classList.remove('hidden');
+  $('#magRing').innerHTML = ringHtml(0, 'up', 'big');
+  $('#magRing').classList.remove('hidden');
   try {
     const th = await thumbOf(magFile, 320, 0.72);
-    const r = await upload(magFile, 'magnet', { thumb: th && th.url, onProgress: p => { $('#magBar > i').style.width = Math.round(p * 100) + '%'; } });
+    const r = await upload(magFile, 'magnet', { thumb: th && th.url, onProgress: p => setRing($('#magRing .ring'), p) });
+    setRing($('#magRing .ring'), 1, 'done');
+    await sleep(1300); // the green check, before the photo moves to the list
     const thumbs = store.get('magThumbs', {});
     if (th) thumbs[r.id] = th.url;
     store.set('magThumbs', thumbs);
@@ -231,6 +250,7 @@ $('#magSend').addEventListener('click', async () => {
     resetMag();
     loadMagnets();
   } catch (err) {
+    setRing($('#magRing .ring'), 0, 'err');
     handleErr(err);
   } finally {
     magBusy = false;

@@ -1,6 +1,6 @@
 // The blessing book on the guest page: everyone reads everyone's blessings, page by page,
 // and writes theirs in a free place. Two places on each page. Photos and videos are kept in Drive.
-import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb } from './core.js';
+import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep } from './core.js';
 
 const PER_PAGE = 2;
 const MIN_PAGES = 8;
@@ -308,8 +308,11 @@ async function send(e) {
   try {
     if (pending.file && !pending.fileId) {
       btn.textContent = 'שולח את ה' + (pending.kind === 'video' ? 'סרטון' : 'תמונה') + '…';
+      $('#blessBar').innerHTML = ringHtml(0, 'up', 'big');
       $('#blessBar').classList.remove('hidden');
-      const r = await upload(pending.file, 'blessing', { onProgress: p => { $('#blessBar > i').style.width = Math.round(p * 100) + '%'; } });
+      const r = await upload(pending.file, 'blessing', { onProgress: p => setRing($('#blessBar .ring'), p) });
+      setRing($('#blessBar .ring'), 1, 'done');
+      await sleep(900);
       pending.fileId = r.fileId;
       cacheMedia(r.fileId, pending.local);
     }

@@ -138,6 +138,27 @@ async function seedDemo() {
 export class ApiError extends Error {
   constructor(code, message) { super(message); this.code = code; }
 }
+// A round meter with the percentage in the middle, and a green check when the upload is done.
+const RING_C = 2 * Math.PI * 20;
+const CHECK = '<svg class="ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+export function ringHtml(p = 0, state = 'up', cls = '') {
+  const v = Math.max(0, Math.min(1, state === 'done' ? 1 : p));
+  const pct = Math.round(v * 100);
+  return '<div class="ring ' + state + ' ' + cls + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="ההעלאה">' +
+    '<svg viewBox="0 0 48 48" aria-hidden="true"><circle class="fill" cx="24" cy="24" r="23"/><circle class="trk" cx="24" cy="24" r="20"/>' +
+    '<circle class="val" cx="24" cy="24" r="20" stroke-dasharray="' + RING_C.toFixed(2) + '" stroke-dashoffset="' + (RING_C * (1 - v)).toFixed(2) + '"/></svg>' +
+    '<span class="pct">' + (state === 'done' ? CHECK : state === 'err' ? '!' : pct + '%') + '</span></div>';
+}
+// Moves a meter that is already on the page. Stops at 99% until the server confirms the file.
+export function setRing(el, p, state = 'up') {
+  if (!el) return;
+  const v = state === 'done' ? 1 : Math.min(0.99, Math.max(0, p));
+  el.className = el.className.replace(/\b(up|done|err)\b/, state);
+  el.setAttribute('aria-valuenow', Math.round(v * 100));
+  el.querySelector('.val').setAttribute('stroke-dashoffset', (RING_C * (1 - v)).toFixed(2));
+  el.querySelector('.pct').innerHTML = state === 'done' ? CHECK : state === 'err' ? '!' : Math.round(v * 100) + '%';
+}
+
 export const NET_MSG = 'אין חיבור לשרת כרגע. בדקו את האינטרנט ונסו שוב.';
 
 async function send(body, timeout) {

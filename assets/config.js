@@ -4,6 +4,8 @@ export const CONFIG = {
   API: 'https://script.google.com/macros/s/AKfycbw-VN5XFQdWlWisyMVtNGfDI526vC1vHiiH_03-Yubrn5uH59ENd2MD3MbTavOvjVBr/exec',
   // קישור למתנה (המערכת של רן). כל עוד הוא ריק, הכפתור מראה "בקרוב".
   PAY_URL: 'https://gift4event.com/noam-and-moriel-WYFU',
+  // ה-Wi-Fi של האולם, למטה בדף האורחים (ריק = לא מוצג)
+  WIFI: { name: 'Yarok', pass: '1020304050' },
   COUPLE: 'נועם ומוריאל',
   DATE: '27.12.2026',
   VENUE: 'ירוק על המים',
