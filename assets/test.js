@@ -75,8 +75,9 @@ $('#runQuick').addEventListener('click', async () => {
     const he = await itunes('עומר אדם', 5);
     const t1 = ms(t0);
     const en = await itunes('Coldplay', 5);
-    item('#quickRes', he.length ? true : 'warn', 'חיפוש שירים ב-iTunes', t1 + 'ms', 'עברית: ' + he.length + ' תוצאות (' + (he[0] ? he[0].t : '—') + '), אנגלית: ' + en.length);
-  } catch (e) { item('#quickRes', 'warn', 'חיפוש שירים ב-iTunes', 'לא עובד', 'האורחים יוכלו לכתוב שם של שיר בלי חיפוש'); }
+    item('#quickRes', he.length ? true : 'warn', 'חיפוש שירים (' + he.src + ')', t1 + 'ms', 'עברית: ' + he.length + ' תוצאות (' + (he[0] ? he[0].t : '—') + '), אנגלית: ' + en.length +
+      (he.src !== 'iTunes' ? ' · iTunes לא ענה (' + he.why + '), אז חיפשנו ב-Deezer' : ''));
+  } catch (e) { item('#quickRes', 'warn', 'חיפוש שירים', 'לא עובד (גם לא Deezer)', 'האורחים יוכלו לכתוב שם של שיר בלי חיפוש'); }
   try {
     await testGuest();
     const f = randomFile(3 * 1048576, 'בדיקה-3MB.jpg');

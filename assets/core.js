@@ -181,24 +181,39 @@ export async function api(action, params = {}, { retries = 1, timeout = 30000 } 
 
 // ---- song search (iTunes, from the guest's phone) ---------------------------
 
-export function itunes(term, limit = 6) {
+function jsonp(url, timeoutMs) {
   return new Promise((resolve, reject) => {
-    const cb = 'itcb' + Date.now() + Math.floor(Math.random() * 1e6);
+    const cb = 'jp' + Date.now() + Math.floor(Math.random() * 1e6);
     const s = document.createElement('script');
     const done = () => { clearTimeout(timer); delete window[cb]; s.remove(); };
-    const timer = setTimeout(() => { done(); reject(new Error('timeout')); }, 6000);
-    window[cb] = data => {
-      done();
-      resolve((data && data.results || []).filter(r => r.trackName).map(r => ({
-        id: String(r.trackId || ''), t: r.trackName, a: r.artistName || '',
-        art: (r.artworkUrl100 || r.artworkUrl60 || '').replace(/^http:/, 'https:'),
-      })));
-    };
+    const timer = setTimeout(() => { done(); reject(new Error('timeout')); }, timeoutMs);
+    window[cb] = data => { done(); resolve(data); };
     s.onerror = () => { done(); reject(new Error('error')); };
-    s.src = 'https://itunes.apple.com/search?term=' + encodeURIComponent(term) +
-      '&country=IL&media=music&entity=song&limit=' + limit + '&callback=' + cb;
+    s.src = url + '&callback=' + cb;
     document.head.appendChild(s);
   });
+}
+
+// Song search from the guest's phone: iTunes first; if it does not answer (it fails on some iPhones), Deezer.
+// The result list carries .src ('iTunes' or 'Deezer') and .why (why iTunes failed), for the test page.
+export async function itunes(term, limit = 6) {
+  let why = '';
+  try {
+    const data = await jsonp('https://itunes.apple.com/search?term=' + encodeURIComponent(term) +
+      '&country=IL&media=music&entity=song&limit=' + limit, 5000);
+    const out = (data && data.results || []).filter(r => r.trackName).map(r => ({
+      id: String(r.trackId || ''), t: r.trackName, a: r.artistName || '',
+      art: (r.artworkUrl100 || r.artworkUrl60 || '').replace(/^http:/, 'https:'),
+    }));
+    out.src = 'iTunes';
+    return out;
+  } catch (e) { why = e.message; }
+  const data = await jsonp('https://api.deezer.com/search?q=' + encodeURIComponent(term) + '&limit=' + limit + '&output=jsonp', 6000);
+  // no id (the server keeps iTunes ids only) and no picture (it keeps iTunes pictures only); the song name and singer are enough
+  const out = (data && data.data || []).filter(r => r.title).map(r => ({ id: '', t: r.title, a: (r.artist && r.artist.name) || '', art: '' }));
+  out.src = 'Deezer';
+  out.why = why;
+  return out;
 }
 
 export const normText = s => String(s || '').toLowerCase().replace(/[\u0591-\u05C7]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
