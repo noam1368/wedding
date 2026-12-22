@@ -43,7 +43,7 @@ if (CONFIG.WIFI && CONFIG.WIFI.name) {
     }
     toast('הסיסמה הועתקה', 'ok');
   });
-} else document.querySelector('.wifi').parentElement.remove();
+} else $('#wifiLine').remove();
 
 const gift = $('#giftTile');
 if (/^https:\/\//.test(CONFIG.PAY_URL)) gift.href = CONFIG.PAY_URL;
