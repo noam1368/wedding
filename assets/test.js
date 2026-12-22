@@ -1,4 +1,4 @@
-import { $, esc, api, upload, useGuest, itunes, thumbOf, toast, keyFromHash, demoBar, DEMO, CONFIG, mb, mimeOf, readNow,
+import { $, esc, api, upload, useGuest, itunes, thumbOf, toast, keyFromHash, demoBar, DEMO, CONFIG, mb, mimeOf, readNow, STEP_WORDS,
 } from './core.js';
 
 const key = keyFromHash();
@@ -84,7 +84,7 @@ $('#runQuick').addEventListener('click', async () => {
     const okSize = r.size === f.size;
     item('#quickRes', okSize ? (r.ms < 20000 ? true : 'warn') : false, 'העלאה של 3MB', (r.ms / 1000).toFixed(1) + 's',
       speed(f.size, r.ms) + ' · דרך: ' + (r.mode === 'direct' ? 'ישירות ל-Drive' : r.mode === 'proxy' ? 'דרך הסקריפט' : r.mode) + (okSize ? '' : ' · הגודל שהגיע לא תואם!'));
-  } catch (e) { item('#quickRes', false, 'העלאה של 3MB', '', e.message); }
+  } catch (e) { item('#quickRes', false, 'העלאה של 3MB', '', e.message + (e.step ? ' · נעצר ב: ' + (STEP_WORDS[e.step] || e.step) : '')); }
   btn.disabled = false;
 });
 
@@ -150,7 +150,7 @@ async function checkFile(input, label) {
     const r = await upload(file, 'test');
     item('#fmtRes', r.size === file.size, 'הגיע ל-Drive', r.size === file.size ? 'שלם' : 'גודל שונה!',
       mb(r.size) + ' · ' + (r.ms / 1000).toFixed(1) + 's · ' + speed(file.size, r.ms) + ' · ' + (r.mode === 'direct' ? 'ישירות' : r.mode === 'proxy' ? 'דרך הסקריפט' : r.mode));
-  } catch (e) { item('#fmtRes', false, 'הגיע ל-Drive', 'לא', e.message); }
+  } catch (e) { item('#fmtRes', false, 'הגיע ל-Drive', 'לא', e.message + (e.step ? ' · נעצר ב: ' + (STEP_WORDS[e.step] || e.step) : '')); }
 }
 
 // ---- load test --------------------------------------------------------------------------
@@ -179,7 +179,7 @@ $('#runLoad').addEventListener('click', async () => {
       await testGuest();
       const t0 = performance.now();
       const res = await Promise.all(Array.from({ length: u }, (_, i) =>
-        upload(randomFile(1048576, 'עומס-' + (i + 1) + '.jpg'), 'test').then(r => ({ ok: r.size === 1048576, ms: r.ms, mode: r.mode }), e => ({ ok: false, err: e.message }))));
+        upload(randomFile(1048576, 'עומס-' + (i + 1) + '.jpg'), 'test').then(r => ({ ok: r.size === 1048576, ms: r.ms, mode: r.mode }), e => ({ ok: false, err: e.message + (e.step ? ' · נעצר ב: ' + (STEP_WORDS[e.step] || e.step) : '') }))));
       const good = res.filter(r => r.ok);
       const total = ms(t0);
       item('#loadRes', good.length === u ? true : false, u + ' העלאות של 1MB במקביל', good.length + '/' + u,

@@ -254,7 +254,7 @@ async function putProxy(start, file, onProgress) {
   throw new ApiError('upload_failed', 'ההעלאה לא הושלמה, נסו שוב');
 }
 
-const viaScript = () => store.get('viaScript') === true || new URLSearchParams(location.search).has('proxy');
+const viaScript = () => (Date.now() - (Number(store.get('viaScriptAt')) || 0) < 20 * 60 * 1000) || new URLSearchParams(location.search).has('proxy');
 
 // Sends one file to Drive. Tries the direct way first; if the browser is not allowed to,
 // switches to the slower way through the script and remembers that on this phone.
@@ -272,9 +272,20 @@ export async function readNow(file, maxMb = 80) {
   throw new ApiError('file_unreadable', 'לא הצלחתי לקרוא את הקובץ מהטלפון. אם הוא שמור רק בענן (למשל Google Photos), פתחו אותו פעם אחת בגלריה ונסו שוב' + (last && last.name ? ' (' + last.name + ')' : ''));
 }
 
-export async function upload(file, kind, { onProgress, thumb } = {}) {
+export async function upload(file, kind, opts = {}) {
+  let step = 'read';
+  try {
+    return await uploadSteps(file, kind, opts, s => { step = s; });
+  } catch (e) {
+    e.step = step;
+    throw e;
+  }
+}
+
+async function uploadSteps(file, kind, { onProgress, thumb } = {}, at) {
   const t0 = performance.now();
   file = await readNow(file);
+  at('start');
   const mime = mimeOf(file);
   const begin = () => api('startUpload', { ...creds(), kind, name: file.name, size: file.size, mime, origin: location.origin });
   let start = await begin();
@@ -286,10 +297,11 @@ export async function upload(file, kind, { onProgress, thumb } = {}) {
     fileId = GasMock.completeSession(start.sessionUrl).id;
     saveDemo();
   } else if (viaScript()) {
-    mode = 'proxy';
+    mode = 'proxy'; at('proxy');
     fileId = await putProxy(start, file, onProgress);
   } else {
     try {
+      at('direct');
       fileId = await putDirect(start.sessionUrl, file, mime, onProgress);
     } catch (e) {
       // The bytes may have arrived even if the browser could not read Drive's answer.
@@ -301,15 +313,23 @@ export async function upload(file, kind, { onProgress, thumb } = {}) {
       }
       const blocked = e.status === 0 && !e.loaded && navigator.onLine !== false;
       if (!blocked) throw new ApiError('upload_failed', 'החיבור נקטע באמצע. נסו שוב');
-      store.set('viaScript', true);
-      mode = 'proxy';
+      store.set('viaScriptAt', Date.now());
+      mode = 'proxy'; at('proxy-start');
       start = await begin();
+      at('proxy');
       fileId = await putProxy(start, file, onProgress);
     }
   }
+  at('finish');
   const fin = await api('finishUpload', { ...creds(), uploadId: start.uploadId, fileId, mode, thumb }, { retries: 2 });
   return { ...fin, mode, ms: performance.now() - t0 };
 }
+
+// For the test page: where an upload stopped, in words.
+export const STEP_WORDS = {
+  read: 'קריאת הקובץ בטלפון', start: 'פתיחת ההעלאה בשרת', direct: 'שליחה ישירה ל-Drive',
+  'proxy-start': 'פתיחת העלאה דרך הסקריפט', proxy: 'שליחה דרך הסקריפט', finish: 'אישור הקובץ בשרת',
+};
 
 // A small JPEG of the photo, for "my photos" and the photographer's queue.
 export async function thumbOf(file, max = 300, q = 0.72) {
