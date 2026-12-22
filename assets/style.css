@@ -190,6 +190,7 @@ body.inv {
   --ok-bg: #e4efe1; --ok: #3a7449;
   --no-bg: #f8e0db; --no: #b2412e;
   --wait-bg: #efe8e1; --wait: #6c645d;
+  --heart: #cf3a68; --heart-bg: #fde7ee; --heart-line: #f2b3c6;   /* set here too, so a phone in dark mode does not get the dark ones */
   --shadow: 0 1px 2px rgba(80, 50, 35, .05), 0 6px 18px rgba(80, 50, 35, .07);
   --serif: 'Frank Ruhl Libre', 'Times New Roman', serif;
 }
