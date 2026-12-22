@@ -301,12 +301,13 @@ async function homeStatus() {
 let songs = [];
 let songsOpen = true;
 let maxOpen = 3;
+let bonusAt = 5;
 const ORDER = { approved: 0, pending: 0, rejected: 1 };
 
 async function loadSongs() {
   try {
     const r = await api('songs', {}, { retries: 0 });
-    songs = r.songs; songsOpen = r.open; maxOpen = r.max || 3;
+    songs = r.songs; songsOpen = r.open; maxOpen = r.max || 3; bonusAt = r.bonusAt || 5;
   } catch (err) {
     if (!songs.length) $('#songList').innerHTML = '<li class="empty">' + esc(err.message) + '</li>';
     return;
@@ -337,8 +338,18 @@ function renderSongs() {
   $('#songList').innerHTML = list.length ? list.map(s => songHtml(s, me)).join('') : '<li class="empty">עוד אין בקשות. תהיו הראשונים!</li>';
   $('#songsClosed').classList.toggle('hidden', songsOpen);
   const mine = me ? songs.filter(s => s.g === me && s.s === 'pending').length : 0;
-  const left = Math.max(0, maxOpen - mine);
-  $('#songLeft').textContent = me ? (left ? 'אפשר לבקש עוד ' + left + ' ' + (left === 1 ? 'שיר' : 'שירים') + ' כרגע.' : 'כל הבקשות שלך מחכות ל-DJ. בינתיים אפשר לתת לב לשירים אחרים.') : '';
+  // every song of yours (not rejected) that reached bonusAt hearts gives one more request
+  const bonus = me ? songs.filter(s => s.g === me && s.s !== 'rejected' && s.vs.length >= bonusAt).length : 0;
+  const left = Math.max(0, maxOpen + bonus - mine);
+  $('#songLeft').textContent = me ? (left ? 'אפשר לבקש עוד ' + left + ' ' + (left === 1 ? 'שיר' : 'שירים') + ' כרגע.' : 'כל הבקשות שלך מחכות ל-DJ. בינתיים אפשר לתת לב לשירים אחרים.') +
+    ' שיר שלך שמגיע ל-' + bonusAt + ' לבבות נותן לך עוד בקשה.' : '';
+  if (me) {
+    const key = 'bonusSeen_' + me;
+    let seen = 0;
+    try { seen = Number(localStorage.getItem(key) || 0); } catch {}
+    if (bonus > seen) toast('השיר שלך הגיע ל-' + bonusAt + ' לבבות! קיבלת עוד בקשת שיר 🎉', 'ok');
+    try { localStorage.setItem(key, String(bonus)); } catch {}
+  }
 }
 
 async function toggleVote(id) {

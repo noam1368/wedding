@@ -87,6 +87,23 @@ test('songs: dedupe by iTunes id and by name, one vote per guest', () => {
   assert.strictEqual(list.songs.find(s => s.id === s4.songId).art, '');
 });
 
+test('songs: a song of yours with 5 hearts gives one more request', () => {
+  const w = world();
+  const a = w.ok({ action: 'register', name: 'דנה', phone: '0521111111' });
+  const A = { guestId: a.guestId, token: a.token };
+  const ids = ['א', 'ב', 'ג'].map(t => w.ok({ action: 'addSong', ...A, title: 'שיר ' + t }).songId);
+  w.err({ action: 'addSong', ...A, title: 'שיר ד' }, 'too_many_songs');
+  const fans = [2, 3, 4, 5].map(i => w.ok({ action: 'register', name: 'אורח ' + i, phone: '052000000' + i }));
+  fans.slice(0, 3).forEach(f => w.ok({ action: 'vote', guestId: f.guestId, token: f.token, songId: ids[0], on: true }));
+  w.err({ action: 'addSong', ...A, title: 'שיר ד' }, 'too_many_songs'); // 4 hearts are not enough
+  w.ok({ action: 'vote', guestId: fans[3].guestId, token: fans[3].token, songId: ids[0], on: true });
+  assert.strictEqual(w.ok({ action: 'songs' }).bonusAt, 5);
+  w.ok({ action: 'addSong', ...A, title: 'שיר ד' }); // 5 hearts: one more
+  w.err({ action: 'addSong', ...A, title: 'שיר ה' }, 'too_many_songs');
+  w.ok({ action: 'djSet', key: w.prop('DJ_KEY'), songId: ids[0], status: 'rejected' });
+  w.err({ action: 'addSong', ...A, title: 'שיר ה' }, 'too_many_songs'); // a rejected song gives no bonus (3 still open)
+});
+
 test('songs: limit of open requests, DJ decisions and closing', () => {
   const w = world();
   const a = w.ok({ action: 'register', name: 'דנה', phone: '0521111111' });

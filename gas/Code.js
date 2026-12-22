@@ -9,7 +9,7 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-22.1';
+const VERSION = '2026-12-22.2';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
@@ -17,6 +17,7 @@ const CFG = {
   MAX_WAITING_MAGNETS: 3, // מגנטים של אורח אחד שמחכים בתור בבת אחת
   MAX_TOTAL_MAGNETS: 0,   // מגנטים לאורח לכל הערב. 0 = בלי הגבלה
   MAX_OPEN_SONGS: 3,      // בקשות שירים של אורח שעוד לא טופלו
+  HEART_BONUS: 5,         // כל שיר של אורח שהגיע ל-5 לבבות (כמו שמוצג, כולל הלב שלו) נותן לו עוד בקשה
   MAX_FILE_MB: 40,
   MAX_VIDEO_MB: 150,      // סרטון לספר הברכות (עד 30 שניות, נבדק בטלפון)
   MAX_BLESSINGS: 3,       // ברכות מאותו טלפון (משפחה עם טלפון אחד)
@@ -348,11 +349,18 @@ function songsList() {
   const by = votesBySong();
   const out = {
     open: prop('SONGS_OPEN') !== '0',
-    max: CFG.MAX_OPEN_SONGS,
+    max: CFG.MAX_OPEN_SONGS, bonusAt: CFG.HEART_BONUS,
     songs: rows('songs').map(s => ({ id: s.id, t: s.title, a: s.artist, art: s.art, i: s.itunesId, s: s.status || 'pending', at: s.createdAt, g: s.guestId, vs: by[s.id] || [] })),
   };
   cachePut('songs', out, CFG.LIST_CACHE_SEC);
   return out;
+}
+
+// עוד בקשה לכל שיר של האורח (שלא נדחה) שהגיע ל-HEART_BONUS לבבות
+function heartBonus(guestId, songs) {
+  const n = {};
+  rows('votes').forEach(v => { n[v.songId] = (n[v.songId] || 0) + 1; });
+  return songs.filter(x => x.guestId === guestId && (x.status || 'pending') !== 'rejected' && (n[x.id] || 0) >= CFG.HEART_BONUS).length;
 }
 
 function addSong(p) {
@@ -374,8 +382,9 @@ function addSong(p) {
     const existed = !!s;
     if (!s) {
       const open = songs.filter(x => x.guestId === g.id && (x.status || 'pending') === 'pending').length;
-      if (open >= CFG.MAX_OPEN_SONGS) {
-        fail('too_many_songs', 'יש לך כבר ' + CFG.MAX_OPEN_SONGS + ' בקשות שמחכות ל-DJ. בינתיים אפשר לתת +1 לשירים אחרים.');
+      const limit = CFG.MAX_OPEN_SONGS + heartBonus(g.id, songs);
+      if (open >= limit) {
+        fail('too_many_songs', 'יש לך כבר ' + limit + ' בקשות שמחכות ל-DJ. בינתיים אפשר לתת לב לשירים אחרים.');
       }
       s = { id: rid('s', 7), title, artist, itunesId, art, guestId: g.id, guestName: g.name, createdAt: nowIso(), status: 'pending', decidedAt: '' };
       addRow('songs', s);
