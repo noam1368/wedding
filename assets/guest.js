@@ -474,6 +474,24 @@ async function requestSong(r) {
   }
 }
 
+// ---- light / dark button ---------------------------------------------------------
+const MOON = 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z';
+const SUN = 'M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6 4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4M12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9z';
+function paintTheme() {
+  const dark = document.body.classList.contains('dark');
+  $('#themeIco').setAttribute('d', dark ? SUN : MOON);
+  const label = dark ? 'מצב בהיר' : 'מצב כהה';
+  $('#themeBtn').setAttribute('aria-label', label); $('#themeBtn').title = label;
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.content = dark ? '#1b1613' : '#f7f1ea';
+}
+$('#themeBtn').addEventListener('click', () => {
+  const dark = document.body.classList.toggle('dark');
+  try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch {}
+  paintTheme();
+});
+paintTheme();
+
 // ---- start ----------------------------------------------------------------------
 initBook({ needGuest, handleErr });
 show();

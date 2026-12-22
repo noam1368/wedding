@@ -194,32 +194,33 @@ body.inv {
   --shadow: 0 1px 2px rgba(80, 50, 35, .05), 0 6px 18px rgba(80, 50, 35, .07);
   --serif: 'Frank Ruhl Libre', 'Times New Roman', serif;
 }
-/* guest pages stay light; dark only if .dark is ever added on purpose */
-@media (prefers-color-scheme: dark) {
-  body.inv.dark {
-    --bg: #1b1613;
-    --card: #261f1b;
-    --ink: #f3ebe4;
-    --muted: #bcaea3;
-    --line: #3a302a;
-    --green: #ec9a84;
-    --green-2: #ec9a84;
-    --on-green: #1b1613;
-    --band: #1b1613;
-    --band-ink: #f3ebe4;
-    --gold: #ec9a84;
-    --soft: #33261f;
-    --sage: #a9b89d;
-    --ok-bg: #1f3324; --ok: #8fd19c;
-    --no-bg: #3d211b; --no: #f29a88;
-    --wait-bg: #2a231f; --wait: #b9aca2;
-    --shadow: none;
-  }
+/* guest pages: light by default; the moon button adds .dark */
+body.inv.dark {
+  color-scheme: dark;
+  --bg: #1b1613;
+  --card: #261f1b;
+  --ink: #f3ebe4;
+  --muted: #bcaea3;
+  --line: #3a302a;
+  --green: #ec9a84;
+  --green-2: #ec9a84;
+  --on-green: #1b1613;
+  --band: #1b1613;
+  --band-ink: #f3ebe4;
+  --gold: #ec9a84;
+  --soft: #33261f;
+  --sage: #a9b89d;
+  --ok-bg: #1f3324; --ok: #8fd19c;
+  --no-bg: #3d211b; --no: #f29a88;
+  --wait-bg: #2a231f; --wait: #b9aca2;
+  --heart: #ff86ab; --heart-bg: #3a1b27; --heart-line: #6d3149;
+  --shadow: none;
 }
 body.inv .sheet h2, body.inv h3 { font-family: var(--serif); }
 body.inv .toast { font-weight: 600; }
 .blossom { position: absolute; pointer-events: none; user-select: none; }
-@media (prefers-color-scheme: dark) { body.dark .blossom { opacity: .5; } }
+body.dark .blossom { opacity: .5; }
+body.dark .bgdeco img { opacity: .45; }
 
 /* live song list */
 @keyframes arrive { 0% { opacity: 0; transform: translateY(-18px) scale(.97); } 60% { opacity: 1; transform: translateY(3px); } 100% { transform: none; } }
@@ -228,3 +229,9 @@ body.inv .toast { font-weight: 600; }
 @keyframes bump { 0% { transform: scale(1); } 35% { transform: scale(1.28); } 70% { transform: scale(.94); } 100% { transform: scale(1); } }
 .heart.bump, .heart.drop { animation: bump .55s ease-out; }
 .heart.bump svg { color: var(--heart); }
+
+/* light / dark button, always in the bottom corner */
+.themebtn { position: fixed; z-index: 35; left: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); width: 46px; height: 46px; border-radius: 50%;
+  display: grid; place-items: center; border: 1px solid var(--line); background: var(--card); color: var(--ink); box-shadow: 0 2px 10px rgba(0, 0, 0, .18); cursor: pointer; }
+.themebtn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.themebtn:active { transform: scale(.94); }

@@ -52,7 +52,7 @@
   .tile b { font-family: var(--serif); font-weight: 700; }
   .magwrap { position: relative; }
   .ringover { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(255, 252, 248, .72); border-radius: 12px; }
-  @media (prefers-color-scheme: dark) { body.dark .ringover { background: rgba(27, 22, 19, .72); } }
+  body.dark .ringover { background: rgba(27, 22, 19, .72); }
   #upList .item .ring { margin-inline-start: 6px; }
   .blessring { display: flex; justify-content: center; margin-bottom: 12px; }
   .wifi { position: relative; z-index: 1; text-align: center; margin: -30px auto 0; padding: 0 16px; max-width: 640px; font-size: 15px; color: var(--muted); line-height: 1.7; }
@@ -120,6 +120,8 @@
 </style>
 </head>
 <body data-view="home" class="inv">
+<script>try { if (localStorage.getItem('theme') === 'dark') document.body.classList.add('dark'); } catch (e) {}</script>
+<button type="button" class="themebtn" id="themeBtn" aria-label="מצב כהה" title="מצב כהה"><svg aria-hidden="true" viewBox="0 0 24 24"><path id="themeIco" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="i-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.6"/></symbol>
