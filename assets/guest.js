@@ -20,7 +20,7 @@ function show() {
   document.body.dataset.view = view;
   $('#topTitle').textContent = TITLES[view] || '';
   if (stopPoll) { stopPoll(); stopPoll = null; }
-  if (view === 'songs') stopPoll = every(20000, loadSongs);
+  if (view === 'songs') { lastTouch = Date.now(); stopPoll = every(SONG_POLL_MS, songTick); }
   if (view === 'magnet') { stopPoll = every(20000, loadMagnets); store.set('readyAck', Date.now()); $('#magBadge').classList.add('hidden'); }
   if (view === 'photos') renderMine();
   if (view === 'book') stopPoll = enterBook();
@@ -299,6 +299,19 @@ async function homeStatus() {
 // ---- songs ----------------------------------------------------------------------
 
 let songs = [];
+// live list: every 6 seconds while the guest is using the page, every 20 after two quiet minutes
+const SONG_POLL_MS = 6000;
+let lastTouch = Date.now();
+let lastSlowLoad = 0;
+['pointerdown', 'keydown', 'scroll'].forEach(ev => document.addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true }));
+function songTick() {
+  const quiet = Date.now() - lastTouch > 120000;
+  if (quiet && Date.now() - lastSlowLoad < 19000) return;
+  lastSlowLoad = Date.now();
+  return loadSongs();
+}
+let shownIds = null;          // song ids already on screen (null before the first draw)
+const shownHearts = {};       // song id -> heart count on screen
 let songsOpen = true;
 let maxOpen = 3;
 let bonusAt = 5;
@@ -325,7 +338,7 @@ function songHtml(s, me) {
   const art = s.art ? '<img class="thumb" alt="" loading="lazy" src="' + esc(s.art) + '">' : '<span class="thumb"><svg><use href="#i-note"/></svg></span>';
   const em = s.s === 'approved' ? '<em class="ok">אושר ✓</em>' : s.s === 'rejected' ? '<em class="no">לא הפעם</em>' : own ? '<em class="me">ביקשת</em>' : '';
   const label = own ? 'השיר שביקשת, הלב שלך כבר נספר' : on ? 'הורדת הלב מהשיר ' + esc(s.t) : 'לב לשיר ' + esc(s.t);
-  return '<li class="song st-' + s.s + (own ? ' mine' : '') + '">' + art +
+  return '<li class="song st-' + s.s + (own ? ' mine' : '') + '" data-sid="' + esc(s.id) + '">' + art +
     '<div class="meta"><b dir="auto">' + esc(s.t) + '</b>' + (s.a ? '<i class="dot">·</i><span dir="auto">' + esc(s.a) + '</span>' : '') + em + '</div>' +
     '<button type="button" class="heart' + (on ? ' on' : '') + '" data-vote="' + esc(s.id) + '" aria-pressed="' + on + '"' +
     (s.s === 'rejected' || own ? ' disabled' : '') + ' aria-label="' + label + '" title="' + label + '">' + HEART +
@@ -336,6 +349,18 @@ function renderSongs() {
   const me = meId();
   const list = songs.slice().sort((a, b) => ORDER[a.s] - ORDER[b.s] || b.vs.length - a.vs.length || (a.at < b.at ? -1 : 1));
   $('#songList').innerHTML = list.length ? list.map(s => songHtml(s, me)).join('') : '<li class="empty">עוד אין בקשות. תהיו הראשונים!</li>';
+  // a new request drops in, and a heart count that changed pops
+  list.forEach(x => {
+    const li = $('#songList').querySelector('[data-sid="' + CSS.escape(x.id) + '"]');
+    if (!li) return;
+    if (shownIds && !shownIds.has(x.id)) li.classList.add('arrive');
+    else if (shownIds && shownHearts[x.id] !== undefined && shownHearts[x.id] !== x.vs.length) {
+      const h = li.querySelector('.heart');
+      if (h) h.classList.add(x.vs.length > shownHearts[x.id] ? 'bump' : 'drop');
+    }
+    shownHearts[x.id] = x.vs.length;
+  });
+  shownIds = new Set(list.map(x => x.id));
   $('#songsClosed').classList.toggle('hidden', songsOpen);
   const mine = me ? songs.filter(s => s.g === me && s.s === 'pending').length : 0;
   // every song of yours (not rejected) that reached bonusAt hearts gives one more request
