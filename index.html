@@ -18,10 +18,13 @@
   /* branches and blossoms behind the whole page, staying in place while it scrolls */
   .bgdeco { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
   .bgdeco img { position: absolute; }
-  .bgdeco .b1 { top: -40px; right: -40px; width: clamp(240px, 30vw, 480px); }
-  .bgdeco .b2 { bottom: -24px; left: -50px; width: clamp(190px, 28vw, 440px); }
-  .bgdeco .b3 { top: 46%; right: -46px; width: clamp(150px, 20vw, 330px); transform: scaleX(-1) rotate(8deg); }
-  .bgdeco .b4 { top: 18%; left: -54px; width: clamp(130px, 17vw, 290px); transform: rotate(-12deg); opacity: .85; }
+  .bgdeco .b1 { top: 0; right: 0; width: clamp(210px, 30vw, 470px); }
+  .bgdeco .b2 { bottom: 0; left: 0; width: clamp(300px, 52vw, 860px); opacity: .9; }
+  @media (max-width: 700px) {
+    .bgdeco .b1 { width: 128px; }
+    .hero { padding-top: calc(118px + env(safe-area-inset-top)); }
+    .wifi { padding-bottom: 40vw !important; } /* the end of the page shows the cloud, under the text */
+  }
   body:not([data-view=home]) .bgdeco { opacity: .55; }
   .hero, main, .demobar { position: relative; z-index: 1; }
   .hero .pre { position: relative; margin: 0 0 10px; font-size: 16px; color: var(--muted); }
@@ -130,10 +133,8 @@
 </svg>
 
 <div class="bgdeco" aria-hidden="true">
-  <img class="blossom b1" src="assets/blossom-tr.svg" alt="">
-  <img class="blossom b2" src="assets/blossom-bl.svg" alt="">
-  <img class="blossom b3" src="assets/blossom-bl.svg" alt="">
-  <img class="blossom b4" src="assets/blossom-bl.svg" alt="">
+  <img class="blossom b1" src="assets/art/branch-corner.webp" alt="">
+  <img class="blossom b2" src="assets/art/cloud-sprig.webp" alt="">
 </div>
 <header class="hero">
   <p class="pre">ברוכים הבאים לחתונה של</p>

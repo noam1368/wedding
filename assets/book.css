@@ -40,8 +40,8 @@
 
 /* the cover */
 .cover { align-items: center; justify-content: center; text-align: center; padding: 28px 22px; gap: 10px; }
-.cover .blossom.tr { top: -4px; right: -28px; width: 62%; }
-.cover .blossom.bl { bottom: -10px; left: -30px; width: 52%; }
+.cover .blossom.tr { top: 0; right: 0; width: 46%; }
+.cover .blossom.bl { bottom: 0; left: 0; width: 80%; opacity: .85; }
 .cover .kicker { position: relative; font-size: 15px; color: var(--muted); margin: 0; }
 .cover h2 { position: relative; font: 900 clamp(34px, 10vw, 46px)/1.05 var(--serif); margin: 0; }
 .cover .names { position: relative; display: flex; align-items: center; gap: .2em; font: 800 19px/1 'Assistant', sans-serif; letter-spacing: .03em; margin-top: 4px; }

@@ -79,8 +79,8 @@ function slotHtml(s) {
 
 function coverHtml() {
   const n = data.items.length;
-  return '<img class="blossom tr" src="assets/blossom-tr.svg" alt="" aria-hidden="true">' +
-    '<img class="blossom bl" src="assets/blossom-bl.svg" alt="" aria-hidden="true">' +
+  return '<img class="blossom tr" src="assets/art/branch-corner.webp" alt="" aria-hidden="true">' +
+    '<img class="blossom bl" src="assets/art/cloud-sprig.webp" alt="" aria-hidden="true">' +
     '<p class="kicker">ספר הברכות של</p>' +
     '<div class="names" dir="ltr">NOAM <span class="amp">&amp;</span> MORIEL</div>' +
     '<p class="date" dir="ltr">27.12.26</p>' +
