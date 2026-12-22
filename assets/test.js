@@ -1,4 +1,5 @@
-import { $, esc, api, upload, useGuest, itunes, thumbOf, toast, keyFromHash, demoBar, DEMO, CONFIG, mb, mimeOf } from './core.js';
+import { $, esc, api, upload, useGuest, itunes, thumbOf, toast, keyFromHash, demoBar, DEMO, CONFIG, mb, mimeOf, readNow,
+} from './core.js';
 
 const key = keyFromHash();
 demoBar('<a href="index.html">דף האורחים</a> ·');
@@ -123,9 +124,10 @@ async function exifDate(file) {
 }
 
 async function checkFile(input, label) {
-  const file = input.files[0];
+  let file = input.files[0];
   input.value = '';
   if (!file) return;
+  try { file = await readNow(file); } catch (e) { log('בדיקת פורמט · ' + label); item('#fmtRes', false, 'קריאת הקובץ', 'נכשלה', e.message); return; }
   $('#fmtRes').innerHTML = '';
   log('');
   log('בדיקת פורמט · ' + label);

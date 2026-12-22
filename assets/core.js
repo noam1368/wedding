@@ -258,8 +258,23 @@ const viaScript = () => store.get('viaScript') === true || new URLSearchParams(l
 
 // Sends one file to Drive. Tries the direct way first; if the browser is not allowed to,
 // switches to the slower way through the script and remembers that on this phone.
+// Android sometimes hands over a photo that is not readable yet (still coming from the cloud, like Google Photos)
+// or stops being readable mid-upload. Read it into memory once, retrying for a few seconds.
+export async function readNow(file, maxMb = 80) {
+  if (!file || file.size > maxMb * 1048576) return file;
+  let last;
+  for (let i = 0; i < 5; i++) {
+    try {
+      const buf = await file.arrayBuffer();
+      return new File([buf], file.name || 'photo.jpg', { type: file.type, lastModified: file.lastModified });
+    } catch (e) { last = e; await sleep(1200 * (i + 1)); }
+  }
+  throw new ApiError('file_unreadable', 'לא הצלחתי לקרוא את הקובץ מהטלפון. אם הוא שמור רק בענן (למשל Google Photos), פתחו אותו פעם אחת בגלריה ונסו שוב' + (last && last.name ? ' (' + last.name + ')' : ''));
+}
+
 export async function upload(file, kind, { onProgress, thumb } = {}) {
   const t0 = performance.now();
+  file = await readNow(file);
   const mime = mimeOf(file);
   const begin = () => api('startUpload', { ...creds(), kind, name: file.name, size: file.size, mime, origin: location.origin });
   let start = await begin();
