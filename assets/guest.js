@@ -382,10 +382,8 @@ $('#songForm').addEventListener('submit', async e => {
   if (!needGuest(() => $('#songGo').click())) return;
   if (!songsOpen) { toast('ה-DJ סגר את הבקשות לעכשיו', 'err'); return; }
   $('#songQ').blur();
-  results = { q, local: matchLocal(q), found: null, failed: false };
-  renderResults();
-  try { results.found = await itunes(q, 6); } catch { results.failed = true; results.found = []; }
-  if (results && results.q === q) renderResults();
+  // simple version: what the guest wrote goes to the DJ as is (no search)
+  requestSong({ t: q, a: '', id: '', art: '' });
 });
 
 function renderResults() {
