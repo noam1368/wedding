@@ -104,6 +104,21 @@ test('songs: a song of yours with 5 hearts gives one more request', () => {
   w.err({ action: 'addSong', ...A, title: 'שיר ה' }, 'too_many_songs'); // a rejected song gives no bonus (3 still open)
 });
 
+test('book: a long blessing takes a whole free page', () => {
+  const w = world();
+  const g = [1, 2, 3].map(i => w.ok({ action: 'register', name: 'אורח ' + i, phone: '052100000' + i }));
+  const C = x => ({ guestId: x.guestId, token: x.token });
+  w.ok({ action: 'bless', ...C(g[0]), slot: 1, text: 'קצרה' });                 // page 1, second place
+  const long = 'א'.repeat(300);
+  const a = w.ok({ action: 'bless', ...C(g[1]), slot: 0, text: long });        // page 1 is half taken: next page
+  assert.strictEqual(a.slot, 2);
+  const b = w.ok({ action: 'bless', ...C(g[2]), slot: 3, text: 'עוד קצרה' });  // the long one holds place 3 too: the next free one
+  assert.strictEqual(b.slot, 4);
+  assert.strictEqual(b.moved, true);
+  const c = w.ok({ action: 'bless', ...C(g[2]), slot: 0, text: 'שלישית' });
+  assert.strictEqual(c.slot, 0);
+});
+
 test('songs: limit of open requests, DJ decisions and closing', () => {
   const w = world();
   const a = w.ok({ action: 'register', name: 'דנה', phone: '0521111111' });

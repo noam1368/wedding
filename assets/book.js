@@ -1,9 +1,14 @@
 // The blessing book on the guest page: everyone reads everyone's blessings, page by page,
 // and writes theirs in a free place. Two places on each page. Photos and videos are kept in Drive.
+import { PageFlip } from './vendor/page-flip.module.js';
 import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep } from './core.js';
 
 const PER_PAGE = 2;
 const MIN_PAGES = 8;
+// a long blessing gets a whole page (both places of a page); the server uses the same rule
+const LONG_CHARS = 260;
+const LONG_WITH_MEDIA = 90;
+const isLong = (t, m) => (t || '').length > LONG_CHARS || (!!m && (t || '').length > LONG_WITH_MEDIA);
 const MAX_VIDEO_SEC = 30;
 const MAX_VIDEO_MB = 150;
 const MAX_IMAGE_MB = 40;
@@ -14,7 +19,10 @@ let data = { items: [], max: 1000, mine: 3 };
 let bySlot = new Map();
 let cur = 0;          // the open page: 0 is the cover
 let turning = false;
-let turnSeq = 0;
+let flip = null;        // the page-flip book
+let flipCount = 0;     // pages it was built with
+let afterFlip = null;  // what to do when the current turn ends
+let lastFlipAt = 0;
 let loaded = false;
 let hooks = {};       // needGuest, handleErr from the guest page
 const pending = { slot: 0, file: null, fileId: '', kind: '', local: '', url: '' };
@@ -40,14 +48,19 @@ function setData(r) {
   data = { items: r.items || [], max: r.max || 1000, mine: r.mine || 3 };
   bySlot = new Map();
   data.items.slice().sort((a, b) => (a.at < b.at ? -1 : 1)).forEach(it => { if (!bySlot.has(it.s)) bySlot.set(it.s, it); });
+  // a long blessing at the top of a page takes the page's second place too
+  data.items.forEach(it => {
+    if (bySlot.get(it.s) === it && it.s % 2 === 0 && isLong(it.t, it.m) && !bySlot.has(it.s + 1)) bySlot.set(it.s + 1, { cont: it });
+  });
 }
+const isFullPage = a => { const n = bySlot.get(a + 1); return !!(n && n.cont); };
 
 function contentPages() {
   let last = -1;
   bySlot.forEach((_, s) => { if (s > last) last = s; });
   return Math.max(MIN_PAGES, Math.floor(last / PER_PAGE) + 2);
 }
-const totalPages = () => 1 + contentPages();
+const totalPages = () => 2 + contentPages(); // cover, pages, back cover
 const pageOfSlot = s => Math.floor(s / PER_PAGE) + 1;
 function firstFree(from = 0) { let s = from; while (bySlot.has(s)) s++; return s; }
 const mine = () => data.items.filter(it => it.g && it.g === meId()).sort((a, b) => a.s - b.s);
@@ -62,45 +75,54 @@ function mediaHtml(it, w, cls = '') {
   return '<div class="media ' + cls + '">' + img + (it.mt === 'video' ? '<span class="play" aria-hidden="true"><svg><use href="#i-play"/></svg></span>' : '') + '</div>';
 }
 
-function slotHtml(s) {
+function slotHtml(s, full) {
   const it = bySlot.get(s);
+  if (it && it.cont) return '';
   const p = pageOfSlot(s);
   if (!it) {
-    return '<button type="button" class="slot empty" data-s="' + s + '" data-write="' + s + '" aria-label="מקום פנוי בעמוד ' + p + '. כתבו כאן ברכה">' +
-      '<span class="plus" aria-hidden="true">+</span><b>מקום פנוי</b><small>כתבו כאן ברכה</small></button>';
+    return '<div role="button" tabindex="0" class="slot empty" data-s="' + s + '" data-write="' + s + '" aria-label="מקום פנוי בעמוד ' + p + '. כתבו כאן ברכה">' +
+      '<span class="plus" aria-hidden="true">+</span><b>מקום פנוי</b><small>כתבו כאן ברכה</small></div>';
   }
   const own = it.g && it.g === meId();
-  return '<button type="button" class="slot filled" data-s="' + s + '" data-open="' + esc(it.id) + '" aria-label="ברכה מאת ' + esc(it.n) + ', לקריאה">' +
+  return '<div role="button" tabindex="0" class="slot filled' + (full ? ' full' : '') + '" data-s="' + s + '" data-open="' + esc(it.id) + '" aria-label="ברכה מאת ' + esc(it.n) + ', לקריאה">' +
     (own ? '<span class="mine">שלך</span>' : '') +
     (it.m ? mediaHtml(it, 700, it.t ? '' : 'tall') : '') +
     (it.t ? '<p class="txt f-' + fontOk(it.f) + '" dir="auto">' + esc(it.t) + '</p>' : '') +
-    '<span class="sig">— ' + esc(it.n) + '</span></button>';
+    '<span class="sig">— ' + esc(it.n) + '</span></div>';
 }
 
+const GOLD_NAMES = '<p class="foil names">נועם ומוריאל</p>';
 function coverHtml() {
   const n = data.items.length;
-  return '<img class="blossom tr" src="assets/art/branch-corner.webp" alt="" aria-hidden="true">' +
-    '<img class="blossom bl" src="assets/art/cloud-sprig.webp" alt="" aria-hidden="true">' +
-    '<p class="kicker">ספר הברכות של</p>' +
-    '<div class="names" dir="ltr">NOAM <span class="amp">&amp;</span> MORIEL</div>' +
-    '<p class="date" dir="ltr">27.12.26</p>' +
-    '<h2>ספר הברכות</h2>' +
+  return '<img class="art tr" src="assets/art/branch-corner.webp" alt="" aria-hidden="true">' +
+    '<img class="art bl" src="assets/art/cloud-sprig.webp" alt="" aria-hidden="true">' +
+    '<p class="kicker">ספר הברכות של</p>' + GOLD_NAMES +
+    '<p class="foil date" dir="ltr">27 · 12 · 2026</p>' +
+    '<span class="foil rule" aria-hidden="true">❦</span>' +
     '<p class="lead">דפדפו, קראו את הברכות של כולם, ומצאו מקום פנוי לברכה שלכם.</p>' +
     '<button type="button" class="btn primary" data-free="1">למקום הפנוי</button>' +
     '<p class="sofar">' + (!loaded ? 'טוען את הספר…' : n ? 'כבר נכתבו ' + n + ' ברכות' : 'עוד אין ברכות. תהיו הראשונים!') + '</p>';
 }
+function backHtml() {
+  return '<img class="art tr" src="assets/art/branch-corner.webp" alt="" aria-hidden="true">' +
+    '<span class="foil heart" aria-hidden="true">♥</span>' + GOLD_NAMES + '<p class="foil date" dir="ltr">27.12.26</p>';
+}
 
-function makePage(i) {
+// what a page shows (its inside is drawn un-mirrored, see .rtlbook in book.css)
+function pageInner(i, total) {
+  if (i === 0) return coverHtml();
+  if (i === total - 1) return backHtml();
+  const a = (i - 1) * PER_PAGE;
+  const slots = isFullPage(a) ? '<div class="slots one">' + slotHtml(a, true) + '</div>' : '<div class="slots">' + slotHtml(a) + slotHtml(a + 1) + '</div>';
+  return slots + '<span class="pno">' + i + '</span>';
+}
+function pageClass(i, total) { return i === 0 ? 'page leather cover' : i === total - 1 ? 'page leather back' : 'page paper'; }
+function makePage(i, total) {
   const el = document.createElement('div');
-  if (i === 0) {
-    el.className = 'page cover';
-    el.innerHTML = coverHtml();
-  } else {
-    const a = (i - 1) * PER_PAGE;
-    el.className = 'page';
-    el.innerHTML = '<div class="slots">' + slotHtml(a) + slotHtml(a + 1) + '</div><span class="pno">' + i + '</span>';
-  }
+  el.className = pageClass(i, total);
   el.dataset.page = i;
+  el.dataset.density = (i === 0 || i === total - 1) ? 'hard' : 'soft';
+  el.innerHTML = '<div class="pin">' + pageInner(i, total) + '</div>';
   return el;
 }
 
@@ -108,20 +130,46 @@ function updateNav() {
   const total = totalPages();
   $('#bookPrev').disabled = cur <= 0;
   $('#bookNext').disabled = cur >= total - 1;
-  $('#bookPos').textContent = cur === 0 ? 'כריכה' : 'עמוד ' + cur + ' מתוך ' + (total - 1);
+  $('#bookPos').textContent = cur === 0 ? 'כריכה' : cur === total - 1 ? 'סוף הספר' : 'עמוד ' + cur + ' מתוך ' + (total - 2);
   $('#bookCount').textContent = loaded ? data.items.length + ' ברכות בספר' : '';
   $('#bookMine').classList.toggle('hidden', !mine().length);
   $('#bookMine').textContent = mine().length > 1 ? 'הברכות שלי' : 'הברכה שלי';
 }
 
+function buildFlip(total) {
+  const host = $('#bookFlip');
+  if (flip) { try { flip.destroy(); } catch {} flip = null; }
+  host.replaceChildren();
+  const box = document.createElement('div');
+  host.appendChild(box);
+  const pages = [];
+  for (let i = 0; i < total; i++) { const el = makePage(i, total); box.appendChild(el); pages.push(el); }
+  flip = new PageFlip(box, {
+    width: 420, height: 600, size: 'stretch', minWidth: 230, maxWidth: 560, minHeight: 330, maxHeight: 800,
+    usePortrait: true, showCover: true, drawShadow: true, maxShadowOpacity: .55, flippingTime: 850,
+    mobileScrollSupport: true, clickEventForward: true, disableFlipByClick: true, swipeDistance: 25,
+    showPageCorners: true, startPage: Math.min(cur, total - 1), autoSize: true,
+  });
+  flip.loadFromHTML(pages);
+  flip.on('flip', e => {
+    cur = e.data; lastFlipAt = Date.now(); updateNav();
+    const f = afterFlip; afterFlip = null; if (f) setTimeout(f, 30);
+  });
+  flip.on('changeState', e => { turning = e.data !== 'read'; });
+  flipCount = total;
+}
+
+// draw the book again: rebuilt only when the number of pages changes, otherwise the pages are refreshed in place
 function render() {
-  cur = Math.min(cur, totalPages() - 1);
-  stage().replaceChildren(makePage(cur));
+  const total = totalPages();
+  cur = Math.min(cur, total - 1);
+  if (!flip || flipCount !== total) buildFlip(total);
+  else $('#bookFlip').querySelectorAll('.page').forEach(el => { const i = Number(el.dataset.page); el.querySelector('.pin').innerHTML = pageInner(i, total); });
   updateNav();
 }
 
 function glow(s) {
-  const el = stage().querySelector('.page:not(.turn-out) [data-s="' + s + '"]');
+  const el = stage().querySelector('[data-s="' + s + '"]');
   if (!el) return;
   el.classList.remove('glow');
   void el.offsetWidth;
@@ -129,35 +177,21 @@ function glow(s) {
   el.focus({ preventScroll: true });
 }
 
-// Hebrew book: going forward the open page turns over to the right; going back it comes back from the right.
+// Hebrew book: the book is drawn mirrored, so the library's "next" turns the page over to the right
 function turn(to, after) {
   const total = totalPages();
   to = Math.max(0, Math.min(total - 1, to));
+  if (!flip) render();
+  if (to === cur) { if (after) after(); return; }
   if (turning) return;
-  if (to === cur) { render(); if (after) after(); return; }
-  const forward = to > cur;
-  const st = stage();
-  const old = st.querySelector('.page');
-  const neu = makePage(to);
-  cur = to;
-  updateNav();
-  if (!old || reduced()) { st.replaceChildren(neu); if (after) after(); return; }
-  turning = true;
-  const my = ++turnSeq;
-  let finished = false;
-  const done = () => { if (finished) return; finished = true; turning = false; if (after) after(); };
-  if (forward) {
-    neu.classList.add('under');
-    st.prepend(neu);
-    old.classList.add('turn-out');
-    old.addEventListener('animationend', () => { old.remove(); neu.classList.remove('under'); done(); }, { once: true });
-  } else {
-    neu.classList.add('turn-in');
-    st.append(neu);
-    neu.addEventListener('animationend', () => { old.remove(); neu.classList.remove('turn-in'); done(); }, { once: true });
+  if (reduced() || Math.abs(to - cur) > 1) {
+    // far pages: jump close, then turn one page so it still looks like a book
+    const near = reduced() ? to : (to > cur ? to - 1 : to + 1);
+    flip.turnToPage(near); cur = near;
+    if (reduced()) { updateNav(); if (after) after(); return; }
   }
-  // in case the animation never ends (a hidden tab): finish this turn, and only this one
-  setTimeout(() => { if (!finished && my === turnSeq) { st.replaceChildren(makePage(cur)); done(); } }, 1400);
+  afterFlip = after || null;
+  if (to > cur) flip.flipNext('bottom'); else flip.flipPrev('bottom');
 }
 const next = () => turn(cur + 1);
 const prev = () => turn(cur - 1);
@@ -206,8 +240,14 @@ function setFont(f) {
 function saveDraft() { store.set('blessDraft', { text: $('#blessText').value, font: currentFont(), sig: $('#blessSig').value }); }
 
 function countChars() {
-  const n = $('#blessText').value.length;
-  $('#blessCount').textContent = n + '/' + data.max;
+  const t = $('#blessText').value;
+  $('#blessCount').textContent = (isLong(t.trim(), pending.file) ? 'ברכה ארוכה: היא תקבל עמוד שלם בספר · ' : '') + t.length + '/' + data.max;
+}
+// a whole free page for a long blessing, from the page the guest chose onwards
+function longSlot(slot) {
+  let a = (pageOfSlot(slot) - 1) * PER_PAGE;
+  while (bySlot.has(a) || bySlot.has(a + 1)) a += PER_PAGE;
+  return a;
 }
 
 function clearMedia() {
@@ -216,6 +256,7 @@ function clearMedia() {
   $('#blessMedia').classList.add('hidden');
   $('#blessMedia').innerHTML = '';
   $('#blessPick').classList.remove('hidden');
+  countChars();
 }
 
 function openCompose(slot) {
@@ -280,12 +321,12 @@ async function pickMedia(file) {
       toast('הסרטון ארוך מדי (' + Math.round(info.duration) + ' שניות). אפשר עד ' + MAX_VIDEO_SEC + ' שניות', 'err');
       return;
     }
-    Object.assign(pending, { file, kind: 'video', local: info.poster, url: info.url });
+    Object.assign(pending, { file, kind: 'video', local: info.poster, url: info.url }); countChars();
     $('#blessMedia').innerHTML = '<div class="mprev"><video src="' + info.url + '" controls playsinline muted preload="metadata"></video>' +
       '<button type="button" class="rm" data-rm="1" aria-label="הסרת הסרטון">×</button></div>';
   } else {
     const [big, small] = await Promise.all([thumbOf(file, 1000, 0.85), thumbOf(file, 560, 0.74)]);
-    Object.assign(pending, { file, kind: 'image', local: small ? small.url : '' });
+    Object.assign(pending, { file, kind: 'image', local: small ? small.url : '' }); countChars();
     $('#blessMedia').innerHTML = '<div class="mprev">' + (big ? '<img src="' + big.url + '" alt="התמונה שנבחרה">' : '<p class="empty">' + esc(file.name || 'תמונה') + '</p>') +
       '<button type="button" class="rm" data-rm="1" aria-label="הסרת התמונה">×</button></div>';
   }
@@ -317,17 +358,21 @@ async function send(e) {
       cacheMedia(r.fileId, pending.local);
     }
     btn.textContent = 'מוסיף לספר…';
-    const out = await api('bless', { ...creds(), slot: pending.slot, text, font, signature, fileId: pending.fileId || '' }, { retries: 2 });
+    const long = isLong(text, pending.fileId);
+    const want = long ? longSlot(pending.slot) : pending.slot;
+    const out = await api('bless', { ...creds(), slot: want, text, font, signature, fileId: pending.fileId || '' }, { retries: 2 });
     // shown at once, before the next refresh from the server
     if (!data.items.some(it => it.id === out.id)) {
       data.items.push({ id: out.id, s: out.slot, g: meId(), n: signature, t: text.slice(0, data.max), f: font, m: pending.fileId || '', mt: pending.fileId ? pending.kind : '', at: new Date().toISOString() });
       setData(data);
     }
+    render(); // the pages are kept by the book, so draw the new blessing into them
     store.del('blessDraft');
     sending = false;
     clearMedia();
     $('#bless').classList.add('hidden');
-    toast(out.moved ? 'המקום נתפס רגע לפניכם, אז הברכה נכנסה למקום הפנוי הבא' : out.existed ? 'הברכה כבר בספר' : 'הברכה נכנסה לספר. תודה!', 'ok');
+    toast(out.moved ? 'המקום נתפס רגע לפניכם, אז הברכה נכנסה למקום הפנוי הבא' :
+      long && pageOfSlot(out.slot) !== pageOfSlot(pending.slot) ? 'הברכה ארוכה, אז היא קיבלה עמוד שלם משלה (עמוד ' + pageOfSlot(out.slot) + '). תודה!' : out.existed ? 'הברכה כבר בספר' : 'הברכה נכנסה לספר. תודה!', 'ok');
     turn(pageOfSlot(out.slot), () => glow(out.slot));
     setTimeout(loadBook, 1500);
   } catch (err) {
@@ -387,6 +432,7 @@ async function del(btn) {
     await api('unbless', { ...creds(), id: btn.dataset.del });
     data.items = data.items.filter(x => x.id !== btn.dataset.del);
     setData(data);
+    render();
     toast('הברכה נמחקה מהספר', 'ok');
     closeView();
   } catch (err) {
@@ -400,25 +446,16 @@ async function del(btn) {
 export function initBook(h) {
   hooks = h;
   const st = stage();
-  let sx = null; let sy = 0; let swiped = false;
-  st.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; sx = e.clientX; sy = e.clientY; });
-  st.addEventListener('pointercancel', () => { sx = null; });
-  st.addEventListener('pointerup', e => {
-    if (sx == null) return;
-    const dx = e.clientX - sx; const dy = e.clientY - sy;
-    sx = null;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-      swiped = true; setTimeout(() => { swiped = false; }, 400);
-      if (dx > 0) next(); else prev(); // in a Hebrew book the next page is on the left: pull it to the right
-    }
-  });
   st.addEventListener('click', e => {
-    if (swiped) { e.preventDefault(); return; }
+    if (turning || Date.now() - lastFlipAt < 350) { e.preventDefault(); return; } // the end of a drag is not a tap
     const w = e.target.closest('[data-write]');
     const o = e.target.closest('[data-open]');
     if (e.target.closest('[data-free]')) goFree();
     else if (w) openCompose(Number(w.dataset.write));
     else if (o) openView(o.dataset.open);
+  });
+  st.addEventListener('keydown', e => { // the places on a page are not buttons (so a swipe can start on them): Enter and Space open them
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-write],[data-open]')) { e.preventDefault(); e.target.click(); }
   });
   $('#bookNext').addEventListener('click', next);
   $('#bookPrev').addEventListener('click', prev);
@@ -479,6 +516,9 @@ export function initBook(h) {
 
 // Called when the guest opens the book. Returns a function that stops the refreshing.
 export function enterBook() {
-  if (!stage().firstChild) render();
+  if (!flip) render();
   return every(30000, loadBook);
 }
+
+// for tests and debugging
+export const bookState = () => ({ cur, turning, index: flip ? flip.getCurrentPageIndex() : -1, state: flip ? flip.getState() : '', pages: flipCount });

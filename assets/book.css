@@ -5,51 +5,88 @@
 .f-assistant { font-family: 'Assistant', sans-serif; font-size: 16.5px; }
 .f-playpen { font-family: 'Playpen Sans Hebrew', 'Assistant', sans-serif; font-size: 15px; }
 
-.bookwrap { max-width: 580px; margin: 0 auto; padding: 14px 14px 44px; }
+.bookwrap { max-width: 580px; margin: 0 auto; padding: 14px 14px 44px; overflow-x: clip; }
+#v-book { overflow-x: clip; }
 .booktools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
 .booktools #bookCount { margin-inline-start: auto; }
 
 .bookstage {
-  position: relative; margin: 0 auto; perspective: 1800px; touch-action: pan-y;
-  width: min(100%, 520px, calc((100vh - 240px) * .7));
-  width: min(100%, 520px, calc((100svh - 240px) * .7));
-  min-width: 260px; aspect-ratio: 7 / 10;
+  position: relative; margin: 0 auto 26px; touch-action: pan-y;
+  width: min(100%, 520px, calc((100vh - 250px) * .7));
+  width: min(100%, 520px, calc((100svh - 250px) * .7));
+  min-width: 240px;
+  /* the book is paper and leather in any theme */
+  --ink: #2b231f; --muted: #6c5e55; --line: #e3d5c3; --soft: #f3e7d9; --green: #b4543f; --green-2: #d9826d; --card: #fbf6ec;
+  color: var(--ink);
 }
-/* the edges of the pages underneath, on the open side (left) */
-.bookstage::before, .bookstage::after {
-  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 14px 4px 4px 14px; background: var(--card); border: 1px solid var(--line);
+/* A Hebrew book: the library turns pages like an English book, so the whole book is drawn mirrored
+   and every page's inside is mirrored back (pointer positions are mirrored in the patched library too). */
+.rtlbook { transform: scaleX(-1); position: relative; }
+.rtlbook .pin { transform: scaleX(-1); position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; }
+/* page edges under the cover, and the shadow of the book on the table */
+.rtlbook::before {
+  content: ''; position: absolute; inset: 3px 0 3px 6px; border-radius: 4px 12px 12px 4px; z-index: -1; pointer-events: none;
+  box-shadow: 2px 2px 0 #f1e8da, 4px 4px 0 #e6dac8, 6px 6px 0 #d8c8b2, 7px 8px 0 1px #c9b496, 0 22px 34px rgba(70, 45, 20, .28);
+  background: #efe5d6;
 }
-.bookstage::before { transform: translate(-7px, 7px); opacity: .7; }
-.bookstage::after { transform: translate(-3.5px, 3.5px); }
+/* the ribbon bookmark, hanging out at the bottom near the spine */
+.rtlbook::after {
+  content: ''; position: absolute; left: 34px; top: 0; bottom: -26px; width: 13px; z-index: -1; pointer-events: none;
+  background: linear-gradient(90deg, #6c7a60, #8d9c7f 45%, #6c7a60);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 9px), 0 100%);
+}
 
-.page {
-  position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; overflow: hidden;
-  background: var(--card); border: 1px solid var(--line); border-radius: 14px 4px 4px 14px; box-shadow: var(--shadow);
-  padding: 16px 16px 30px 18px; transform-origin: right center; backface-visibility: hidden; -webkit-backface-visibility: hidden;
-}
-.page::after { /* the spine */
-  content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 26px; pointer-events: none;
-  background: linear-gradient(to left, rgba(90, 60, 40, .11), transparent);
-}
-.page.under { z-index: 0; }
-.page.turn-out { z-index: 2; animation: turnOut .62s cubic-bezier(.45, .05, .3, 1) forwards; }
-.page.turn-in { z-index: 2; animation: turnIn .62s cubic-bezier(.45, .05, .3, 1) forwards; }
-@keyframes turnOut { from { transform: rotateY(0); } to { transform: rotateY(180deg); } }
-@keyframes turnIn { from { transform: rotateY(180deg); } to { transform: rotateY(0); } }
-.pno { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 13px; font-weight: 600; color: var(--muted); }
+.page { position: relative; overflow: hidden; }
+.page .pin { padding: 16px 16px 30px 18px; }
 
-/* the cover */
-.cover { align-items: center; justify-content: center; text-align: center; padding: 28px 22px; gap: 10px; }
-.cover .blossom.tr { top: 0; right: 0; width: 46%; }
-.cover .blossom.bl { bottom: 0; left: 0; width: 80%; opacity: .85; }
-.cover .kicker { position: relative; font-size: 15px; color: var(--muted); margin: 0; }
-.cover h2 { position: relative; font: 900 clamp(34px, 10vw, 46px)/1.05 var(--serif); margin: 0; }
-.cover .names { position: relative; display: flex; align-items: center; gap: .2em; font: 800 19px/1 'Assistant', sans-serif; letter-spacing: .03em; margin-top: 4px; }
-.cover .names .amp { font: 400 1.6em/.7 'Bellefair', serif; }
-.cover .date { position: relative; font: 800 24px/1 'Assistant', sans-serif; color: var(--green-2); margin: 2px 0 6px; }
-.cover p.lead { position: relative; max-width: 290px; margin: 6px 0 4px; font-size: 16px; line-height: 1.45; }
-.cover .btn { position: relative; margin-top: 8px; }
-.cover .sofar { position: relative; font-size: 14px; color: var(--muted); margin: 6px 0 0; }
+/* paper */
+.page.paper { background: #fbf6ec url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .25 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E"); border: 1px solid #e8dccb; }
+.page.paper::after { /* the gutter: on the spine side of the page */
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 34px; pointer-events: none; z-index: 2;
+  background: linear-gradient(to right, rgba(90, 60, 35, .16), rgba(90, 60, 35, .05) 45%, transparent);
+}
+.page.paper.--left::after { left: auto; right: 0; background: linear-gradient(to left, rgba(90, 60, 35, .16), rgba(90, 60, 35, .05) 45%, transparent); }
+.pno { position: absolute; bottom: 9px; left: 0; right: 0; text-align: center; font: 500 13px/1 var(--serif); color: var(--muted); letter-spacing: .08em; }
+
+/* leather */
+.page.leather {
+  background-color: #8a5a3b;
+  background-image: radial-gradient(ellipse at 30% 20%, rgba(255, 214, 160, .28), transparent 58%), radial-gradient(ellipse at 85% 95%, rgba(40, 20, 8, .38), transparent 62%), radial-gradient(ellipse at 10% 90%, rgba(60, 30, 12, .25), transparent 50%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .24 0 0 0 0 .12 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  border-radius: 4px 14px 14px 4px;
+}
+.page.leather::before { /* the spine fold, on the right of the cover (left here, before mirroring) */
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 22px; z-index: 1; pointer-events: none;
+  background: linear-gradient(to right, rgba(30, 14, 5, .45), rgba(30, 14, 5, .12) 55%, rgba(255, 220, 170, .22) 70%, transparent);
+}
+.leather .pin { align-items: center; justify-content: center; text-align: center; gap: 8px; padding: 30px 26px; color: #f3e4c9; }
+.leather .pin::before { /* stitching */
+  content: ''; position: absolute; inset: 13px; border: 1.5px dashed rgba(236, 205, 150, .55); border-radius: 10px 4px 4px 10px; pointer-events: none;
+}
+.foil {
+  margin: 0; background: linear-gradient(115deg, #b38a45 0%, #f7e2a6 32%, #c99a52 52%, #fff0c4 72%, #b38a45 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(40, 20, 8, .55)) drop-shadow(0 -1px 0 rgba(255, 230, 180, .25));
+}
+.leather .names { font: 900 clamp(32px, 9.5vw, 46px)/1.1 'Frank Ruhl Libre', serif; position: relative; }
+.leather .date { font: 700 17px/1 'Assistant', sans-serif; letter-spacing: .22em; position: relative; }
+.leather .rule { font-size: 26px; line-height: 1; position: relative; }
+.leather .kicker { position: relative; margin: 0; font-size: 15px; letter-spacing: .04em; color: #ecd6b2; }
+.leather .lead { position: relative; max-width: 270px; margin: 4px 0 2px; font-size: 15.5px; line-height: 1.45; color: #f6e8d0; text-shadow: 0 1px 2px rgba(40, 20, 8, .5); }
+.leather .btn { position: relative; margin-top: 6px; }
+.leather .sofar { position: relative; font-size: 14px; color: #ecd6b2; margin: 4px 0 0; }
+.cover .art { position: absolute; pointer-events: none; }
+.cover .art.tr { top: 0; right: 0; width: 52%; }
+.cover .art.bl { bottom: 0; left: 0; width: 78%; opacity: .9; }
+.back .art.tr { top: 0; right: 0; width: 40%; position: absolute; pointer-events: none; transform: scaleX(-1); right: auto; left: 0; }
+.back .pin { gap: 10px; }
+.back .names { font-size: 30px; }
+.back .heart { font-size: 30px; line-height: 1; }
+
+/* a long blessing on a whole page */
+.slots.one { grid-template-rows: minmax(0, 1fr); }
+.slot.full .media { height: 38%; }
+.slot.full .media.tall { height: auto; }
+.slot.full.filled::after { display: none; }
 
 /* two places on each page */
 .slots { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }

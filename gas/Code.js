@@ -9,7 +9,7 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-22.2';
+const VERSION = '2026-12-23.1';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
@@ -17,7 +17,9 @@ const CFG = {
   MAX_WAITING_MAGNETS: 3, // מגנטים של אורח אחד שמחכים בתור בבת אחת
   MAX_TOTAL_MAGNETS: 0,   // מגנטים לאורח לכל הערב. 0 = בלי הגבלה
   MAX_OPEN_SONGS: 3,      // בקשות שירים של אורח שעוד לא טופלו
-  HEART_BONUS: 5,         // כל שיר של אורח שהגיע ל-5 לבבות (כמו שמוצג, כולל הלב שלו) נותן לו עוד בקשה
+  HEART_BONUS: 5,
+  LONG_BLESSING: 260,     // ברכה ארוכה מזה (או עם תמונה/סרטון ויותר מ-90 תווים) מקבלת עמוד שלם: שני המקומות של העמוד
+  LONG_WITH_MEDIA: 90,         // כל שיר של אורח שהגיע ל-5 לבבות (כמו שמוצג, כולל הלב שלו) נותן לו עוד בקשה
   MAX_FILE_MB: 40,
   MAX_VIDEO_MB: 150,      // סרטון לספר הברכות (עד 30 שניות, נבדק בטלפון)
   MAX_BLESSINGS: 3,       // ברכות מאותו טלפון (משפחה עם טלפון אחד)
@@ -805,6 +807,10 @@ function shareAnyone(fileId) {
   drive('post', 'files/' + encodeURIComponent(fileId) + '/permissions?fields=id', { role: 'reader', type: 'anyone' });
 }
 
+function isLongBlessing(text, fileId) {
+  return String(text || '').length > CFG.LONG_BLESSING || (!!fileId && String(text || '').length > CFG.LONG_WITH_MEDIA);
+}
+
 function bless(p) {
   const g = auth(p);
   const text = cleanText(p.text, CFG.MAX_BLESSING_CHARS);
@@ -832,9 +838,21 @@ function bless(p) {
       fail('too_many_blessings', 'אפשר לכתוב עד ' + CFG.MAX_BLESSINGS + ' ברכות מאותו טלפון');
     }
     const taken = {};
-    all.forEach(b => { if ((b.status || 'visible') === 'visible') taken[Number(b.slot)] = true; });
+    const vis = all.filter(b => (b.status || 'visible') === 'visible');
+    vis.forEach(b => { taken[Number(b.slot)] = true; });
+    // ברכה ארוכה בראש עמוד תופסת גם את המקום השני בעמוד
+    vis.forEach(b => { const s0 = Number(b.slot); if (s0 % 2 === 0 && isLongBlessing(b.text, b.fileId) && !taken[s0 + 1]) taken[s0 + 1] = 'long'; });
     let moved = false;
-    if (slot < 0 || taken[slot]) {
+    if (isLongBlessing(text, fileId)) {
+      // עמוד שלם פנוי, מהעמוד שהאורח בחר והלאה (ואם אין, מתחילת הספר)
+      const from = slot >= 0 ? slot - (slot % 2) : 0;
+      let s = from;
+      while (s + 1 < CFG.BOOK_SLOTS && (taken[s] || taken[s + 1])) s += 2;
+      if (s + 1 >= CFG.BOOK_SLOTS) { s = 0; while (s + 1 < CFG.BOOK_SLOTS && (taken[s] || taken[s + 1])) s += 2; }
+      if (s + 1 >= CFG.BOOK_SLOTS) fail('book_full', 'הספר מלא');
+      moved = slot >= 0 && s !== slot;
+      slot = s;
+    } else if (slot < 0 || taken[slot]) {
       // המקום נתפס רגע לפני: המקום הפנוי הבא אחריו, ואם אין, הראשון בספר
       moved = slot >= 0;
       let s = Math.max(slot, 0);
