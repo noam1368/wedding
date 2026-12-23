@@ -1,4 +1,4 @@
-import { $, esc, api, toast, every, time, keyFromHash, demoBar, DEMO, store, sleep, setupInfo } from './core.js?v=6dfeb07a';
+import { $, esc, api, toast, every, time, keyFromHash, demoBar, DEMO, store, sleep, setupInfo } from './core.js?v=61da0f6d';
 
 const key = keyFromHash();
 setupInfo('infoSeenPhoto');

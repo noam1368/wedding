@@ -1,8 +1,8 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
   ringHtml, setRing, sleep,
-} from './core.js?v=6dfeb07a';
-import { initBook, enterBook, videoInfo } from './book.js?v=6dfeb07a';
+} from './core.js?v=61da0f6d';
+import { initBook, enterBook, videoInfo } from './book.js?v=61da0f6d';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לזוג', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
@@ -288,8 +288,7 @@ function magHtml(m, thumbs) {
   const img = thumbs[m.id] ? '<img class="thumb" alt="" src="' + thumbs[m.id] + '">' : '<span class="thumb"><svg><use href="#i-magnet"/></svg></span>';
   let text;
   if (m.s === 'printed') text = '<b>מוכן! אפשר לאסוף בעמדת המגנטים</b><span class="chip ready">הודפס</span>';
-  else if (m.pos === 1) text = '<b>הבא בתור להדפסה</b><span class="chip pending">בתור</span>';
-  else text = '<b>בתור · מקום ' + m.pos + '</b><span class="chip pending">ממתין</span>';
+  else text = '<b>בתור להדפסה</b><span class="chip pending">ממתין</span>'; // no place number: guests don't need it
   return '<li class="mag' + (m.s === 'printed' ? ' ready' : '') + '">' + img + '<div class="mid">' + text + '</div></li>';
 }
 
