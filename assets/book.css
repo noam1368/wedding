@@ -88,7 +88,7 @@
 .slot.full.filled::after { display: none; }
 
 /* two places on each page */
-.slots { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.slots { position: relative; flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .slot {
   position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 0; width: 100%; overflow: hidden;
   padding: 10px 10px 8px; border: 0; border-radius: 12px; background: transparent; color: inherit; text-align: start; cursor: pointer;
@@ -207,3 +207,14 @@
   .bookwrap:has(.bookstage.wide) { max-width: 1120px; }
   .bookstage.wide { width: min(100%, 1060px, calc((100vh - 260px) * 2.86)); width: min(100%, 1060px, calc((100svh - 260px) * 2.86)); }
 }
+
+/* '>' between the two blessings: turns to the next page */
+.pgnext {
+  position: absolute; z-index: 3; top: 50%; left: -4px; transform: translateY(-50%);
+  width: 34px; height: 34px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  border: 1px solid rgba(150, 110, 60, .35); background: rgba(255, 252, 244, .95); color: #9a6a3a;
+  box-shadow: 0 2px 6px rgba(80, 50, 20, .18);
+}
+.pgnext svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.pgnext:active { transform: translateY(-50%) scale(.92); }
+.wide .pgnext { top: auto; bottom: -6px; left: 50%; transform: translateX(-50%); }
