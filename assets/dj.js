@@ -1,11 +1,12 @@
-import { $, esc, api, toast, every, time, keyFromHash, demoBar, normText, setupInfo } from './core.js';
+import { $, esc, api, toast, every, time, keyFromHash, demoBar, normText, setupInfo } from './core.js?v=141b29e4';
 
 const key = keyFromHash();
 setupInfo('infoSeenDj');
 demoBar('<a href="index.html">דף האורחים</a> ·');
 let songs = [];
 let open = true;
-let filter = 'all';
+// the tab marked in the page is the starting tab, so the page and the script can never disagree
+let filter = (document.querySelector('[data-f][aria-pressed=true]') || {}).dataset?.f || 'all';
 let sortBy = (() => { try { return localStorage.getItem('djSort') || 'status'; } catch { return 'status'; } })();
 const seen = new Set();
 let first = true;
