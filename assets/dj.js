@@ -1,4 +1,4 @@
-import { $, esc, api, toast, every, time, keyFromHash, demoBar, normText, setupInfo } from './core.js?v=4b26e48d';
+import { $, esc, api, toast, every, time, keyFromHash, demoBar, normText, setupInfo } from './core.js?v=2d40dbd3';
 
 const key = keyFromHash();
 setupInfo('infoSeenDj');

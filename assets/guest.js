@@ -1,8 +1,8 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
   ringHtml, setRing, sleep,
-} from './core.js?v=4b26e48d';
-import { initBook, enterBook, videoInfo } from './book.js?v=4b26e48d';
+} from './core.js?v=2d40dbd3';
+import { initBook, enterBook, videoInfo } from './book.js?v=2d40dbd3';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לזוג', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
@@ -19,13 +19,17 @@ function show() {
   VIEWS.forEach(v => $('#v-' + v).classList.toggle('hidden', v !== view));
   document.body.dataset.view = view;
   $('#topTitle').textContent = TITLES[view] || '';
+  document.querySelectorAll('[data-nav]').forEach(a => { if (a.dataset.nav === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   if (stopPoll) { stopPoll(); stopPoll = null; }
   if (view === 'songs') { lastTouch = Date.now(); stopPoll = every(SONG_POLL_MS, songTick); }
   if (view === 'magnet') { stopPoll = every(20000, loadMagnets); store.set('readyAck', Date.now()); $('#magBadge').classList.add('hidden'); }
   if (view === 'photos') renderMine();
   if (view === 'book') stopPoll = enterBook();
   if (view === 'home') { renderWho(); stopPoll = every(45000, homeStatus); }
-  window.scrollTo(0, 0);
+  // keep the navigation bar where it is: if the header was scrolled away, the new tool starts right under the bar
+  const bar = $('.navbar');
+  const barTop = bar.offsetTop;
+  if (scrollY > barTop) window.scrollTo(0, barTop);
 }
 addEventListener('hashchange', show);
 
@@ -45,9 +49,9 @@ if (CONFIG.WIFI && CONFIG.WIFI.name) {
   });
 } else $('#wifiLine').remove();
 
-const gift = $('#giftTile');
+const gift = $('#giftNav');
 if (/^https:\/\//.test(CONFIG.PAY_URL)) gift.href = CONFIG.PAY_URL;
-else { gift.removeAttribute('href'); gift.classList.add('soon'); $('#giftSub').textContent = 'בקרוב'; }
+else { gift.removeAttribute('href'); gift.classList.add('soon'); }
 
 function renderWho() {
   const g = guest();

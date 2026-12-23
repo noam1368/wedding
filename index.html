@@ -11,10 +11,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=Frank+Ruhl+Libre:wght@500;700;900&family=Bellefair&family=Playpen+Sans+Hebrew:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=4b26e48d">
-<link rel="stylesheet" href="assets/book.css?v=4b26e48d">
+<link rel="stylesheet" href="assets/style.css?v=2d40dbd3">
+<link rel="stylesheet" href="assets/book.css?v=2d40dbd3">
 <style>
-  .hero { position: relative; color: var(--ink); text-align: center; padding: calc(70px + env(safe-area-inset-top)) 16px 46px; overflow: hidden; }
+  .hero { position: relative; color: var(--ink); text-align: center; padding: calc(36px + env(safe-area-inset-top)) 16px 22px; overflow: hidden; }
   /* branches and blossoms behind the whole page, staying in place while it scrolls */
   .bgdeco { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
   .bgdeco img { position: absolute; }
@@ -22,7 +22,7 @@
   .bgdeco .b2 { bottom: 0; left: 0; width: clamp(300px, 52vw, 860px); opacity: .9; }
   @media (max-width: 700px) {
     .bgdeco .b1 { width: 128px; }
-    .hero { padding-top: calc(118px + env(safe-area-inset-top)); }
+    .hero { padding-top: calc(86px + env(safe-area-inset-top)); }
     .wifi { padding-bottom: 40vw !important; } /* the end of the page shows the cloud, under the text */
   }
   body:not([data-view=home]) .bgdeco { opacity: .55; }
@@ -34,7 +34,6 @@
   .hero .date { position: relative; margin: 14px 0 0; font: 800 clamp(40px, 13vw, 62px)/1 'Assistant', sans-serif; color: var(--green-2); letter-spacing: .01em; }
   .hero .when { position: relative; margin: 8px 0 0; font-size: 17px; }
   .hero .when b { font-weight: 800; }
-  body:not([data-view=home]) .hero { display: none; }
 
   .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; background: var(--band); color: var(--band-ink);
     padding: calc(8px + env(safe-area-inset-top)) 12px 8px; border-bottom: 1px solid var(--line); }
@@ -42,7 +41,22 @@
   .topbar .names { font: 800 14px/1 'Assistant', sans-serif; letter-spacing: .04em; color: var(--muted); }
   .topbar .back { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: inherit; }
   .topbar .back svg { width: 26px; height: 26px; }
-  body[data-view=home] .topbar { display: none; }
+  .topbar { display: none !important; } /* the navigation bar replaced the bar with the back arrow */
+  /* the navigation bar: under the header, it stays at the top of the screen while scrolling */
+  .navbar { position: sticky; top: 0; z-index: 20; display: flex; justify-content: space-between; gap: 2px; padding: 6px 6px; margin: 0 0 14px;
+    background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .navbar a { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 58px; padding: 4px 4px; border-radius: 14px;
+    color: var(--muted); text-decoration: none; font-size: clamp(12px, 3.4vw, 14px); font-weight: 800; line-height: 1.1; text-align: center; white-space: nowrap; }
+  .navbar a svg { width: 25px; height: 25px; }
+  .navbar a[aria-current=page] { background: var(--soft); color: var(--green); }
+  .navbar a.gift { color: var(--sage); }
+  .navbar a.soon { opacity: .5; pointer-events: none; }
+  .navbar .badge { position: absolute; top: 2px; left: 50%; transform: translateX(-75%); font-size: 10.5px; padding: 1px 6px; }
+  @media (min-width: 700px) { .navbar { max-width: 760px; margin-inline: auto; border-radius: 0 0 18px 18px; border: 1px solid var(--line); border-top: 0; } .navbar a { font-size: 15px; } }
+  /* the opening screen */
+  .welcome { text-align: center; }
+  .welcome p { margin: 0 0 8px; font-size: 17px; line-height: 1.5; }
+  .welcome .lead { font: 700 21px/1.35 var(--serif); margin-bottom: 10px; }
 
   .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; position: relative; }
   .tile { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 150px; padding: 16px 14px; border-radius: var(--r);
@@ -163,6 +177,14 @@
   <p class="when">ב<b>"ירוק על המים"</b> קיבוץ חולדה</p>
 </header>
 
+<nav class="navbar" aria-label="הכלים">
+  <a href="#magnet" data-nav="magnet"><svg aria-hidden="true"><use href="#i-magnet"/></svg>מגנט למזכרת<span id="magBadge" class="badge hidden">מוכן!</span></a>
+  <a href="#book" data-nav="book"><svg aria-hidden="true"><use href="#i-book"/></svg>ספר ברכות</a>
+  <a href="#songs" data-nav="songs"><svg aria-hidden="true"><use href="#i-music"/></svg>בקשת שיר</a>
+  <a href="#photos" data-nav="photos"><svg aria-hidden="true"><use href="#i-camera"/></svg>תמונות לזוג</a>
+  <a class="gift" id="giftNav" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-gift"/></svg>מתנה</a>
+</nav>
+
 <div class="topbar">
   <a href="#" class="back" aria-label="חזרה"><svg><use href="#i-back"/></svg></a>
   <h1 id="topTitle"></h1>
@@ -171,13 +193,12 @@
 
 <main>
   <section id="v-home" class="view">
-    <nav class="tiles wrap" aria-label="מה אפשר לעשות">
-      <a class="tile" href="#photos"><span class="ic"><svg><use href="#i-camera"/></svg></span><b>תמונות לזוג</b><small>שלחו לנו את מה שצילמתם</small></a>
-      <a class="tile" href="#magnet"><span class="ic"><svg><use href="#i-magnet"/></svg></span><b>מגנט למזכרת</b><small>הצלם מדפיס את התמונה שלכם</small><span id="magBadge" class="badge hidden">מוכן!</span></a>
-      <a class="tile" href="#songs"><span class="ic"><svg><use href="#i-music"/></svg></span><b>בקשת שיר</b><small>בקשו מה-DJ או תנו לב לשירים</small></a>
-      <a class="tile" href="#book"><span class="ic"><svg><use href="#i-book"/></svg></span><b>ספר הברכות</b><small>כתבו לנו ברכה וקראו את של כולם</small></a>
-      <a class="tile wide" id="giftTile" target="_blank" rel="noopener"><span class="ic"><svg><use href="#i-gift"/></svg></span><span class="t"><b>מתנה לזוג</b><small id="giftSub">ביט, פייבוקס או העברה בנקאית</small></span></a>
-    </nav>
+    <div class="wrap">
+      <div class="card welcome">
+        <p class="lead">שמחים שאתם כאן איתנו!</p>
+        <p>בסרגל למעלה: מגנט למזכרת שהצלם מדפיס, ספר ברכות, בקשת שיר מה-DJ, תמונות לזוג ומתנה.</p>
+      </div>
+    </div>
     <div class="wifi" id="wifiLine">
       <p>האפליקציה נתקעת? התחברו ל-Wi-Fi:</p>
       <p>שם רשת: <b dir="ltr" id="wifiName"></b></p>
@@ -318,6 +339,6 @@
   </form>
 </div>
 
-<script type="module" src="assets/guest.js?v=4b26e48d"></script>
+<script type="module" src="assets/guest.js?v=2d40dbd3"></script>
 </body>
 </html>
