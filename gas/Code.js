@@ -9,14 +9,14 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-23.6';
+const VERSION = '2026-12-23.7';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
   ALLOWED_ORIGINS: ['https://noam1368.github.io'],
   MAX_WAITING_MAGNETS: 3, // מגנטים של אורח אחד שמחכים בתור בבת אחת
   MAX_TOTAL_MAGNETS: 0,   // מגנטים לאורח לכל הערב. 0 = בלי הגבלה
-  MAX_OPEN_SONGS: 3,      // בקשות שירים של אורח שעוד לא טופלו
+  MAX_SONGS: 1,           // כמה שירים אורח יכול לבקש בסך הכול (שיר שנדחה או שהוסר לא נספר). כל שיר שלו שמגיע ל-HEART_BONUS לבבות נותן עוד אחד
   HEART_BONUS: 5,
   LONG_BLESSING: 260,     // ברכה ארוכה מזה (או עם תמונה/סרטון ויותר מ-90 תווים) מקבלת עמוד שלם: שני המקומות של העמוד
   LONG_WITH_MEDIA: 90,         // כל שיר של אורח שהגיע ל-5 לבבות (כמו שמוצג, כולל הלב שלו) נותן לו עוד בקשה
@@ -354,7 +354,7 @@ function songsList() {
   const by = votesBySong();
   const out = {
     open: prop('SONGS_OPEN') !== '0',
-    max: CFG.MAX_OPEN_SONGS, bonusAt: CFG.HEART_BONUS,
+    max: CFG.MAX_SONGS, bonusAt: CFG.HEART_BONUS,
     songs: rows('songs').map(s => ({ id: s.id, t: s.title, a: s.artist, art: s.art, i: s.itunesId, s: s.status || 'pending', at: s.createdAt, g: s.guestId, n: s.guestName, vs: by[s.id] || [] })),
   };
   cachePut('songs', out, CFG.LIST_CACHE_SEC);
@@ -387,10 +387,10 @@ function addSong(p) {
     const existed = !!s;
     if (s && s.status === 'played') fail('already_played', 'נו באמת... כבר היה את זה, איפה הייתם? יאללה, תנו שיר אחר 😉');
     if (!s) {
-      const open = songs.filter(x => x.guestId === g.id && (x.status || 'pending') === 'pending').length;
-      const limit = CFG.MAX_OPEN_SONGS + heartBonus(g.id, songs);
-      if (open >= limit) {
-        fail('too_many_songs', 'יש לך כבר ' + limit + ' בקשות שמחכות ל-DJ. בינתיים אפשר לתת לב לשירים אחרים.');
+      const asked = songs.filter(x => x.guestId === g.id && (x.status || 'pending') !== 'rejected').length;
+      const limit = CFG.MAX_SONGS + heartBonus(g.id, songs);
+      if (asked >= limit) {
+        fail('too_many_songs', 'כבר ביקשת שיר 🎶 בינתיים אפשר לתת לבבות לשירים של אחרים.');
       }
       s = { id: rid('s', 7), title, artist, itunesId, art, guestId: g.id, guestName: g.name, createdAt: nowIso(), status: 'pending', decidedAt: '' };
       addRow('songs', s);

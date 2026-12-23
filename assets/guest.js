@@ -1,8 +1,8 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
   ringHtml, setRing, sleep,
-} from './core.js?v=61da0f6d';
-import { initBook, enterBook, videoInfo } from './book.js?v=61da0f6d';
+} from './core.js?v=a2302d92';
+import { initBook, enterBook, videoInfo } from './book.js?v=a2302d92';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לזוג', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
@@ -337,7 +337,7 @@ function songTick() {
 let shownIds = null;          // song ids already on screen (null before the first draw)
 const shownHearts = {};       // song id -> heart count on screen
 let songsOpen = true;
-let maxOpen = 3;
+let maxOpen = 1;
 let bonusAt = 5;
 const ORDER = { approved: 0, pending: 0, played: 1, rejected: 2 };
 // how the list is shown: 'songs' by hearts, 'pros' grouped by who asked (most hearts in total first); hiding played and rejected
@@ -354,7 +354,7 @@ paintSongTools();
 async function loadSongs() {
   try {
     const r = await api('songs', {}, { retries: 0 });
-    songs = r.songs; songsOpen = r.open; maxOpen = r.max || 3; bonusAt = r.bonusAt || 5;
+    songs = r.songs; songsOpen = r.open; maxOpen = r.max || 1; bonusAt = r.bonusAt || 5;
   } catch (err) {
     if (!songs.length) $('#songList').innerHTML = '<li class="empty">' + esc(err.message) + '</li>';
     return;
@@ -414,17 +414,14 @@ function renderSongs() {
   });
   shownIds = new Set(list.map(x => x.id));
   $('#songsClosed').classList.toggle('hidden', songsOpen);
-  const mine = me ? songs.filter(s => s.g === me && s.s === 'pending').length : 0;
-  // every song of yours (not rejected) that reached bonusAt hearts gives one more request
-  const bonus = me ? songs.filter(s => s.g === me && s.s !== 'rejected' && s.vs.length >= bonusAt).length : 0;
-  const left = Math.max(0, maxOpen + bonus - mine);
-  $('#songLeft').textContent = me ? (left ? 'אפשר לבקש עוד ' + left + ' ' + (left === 1 ? 'שיר' : 'שירים') + ' כרגע.' : 'כל הבקשות שלך מחכות ל-DJ. בינתיים אפשר לתת לב לשירים אחרים.') +
-    ' שיר שלך שמגיע ל-' + bonusAt + ' לבבות נותן לך עוד בקשה.' : '';
+  // the guest is not told how to earn another request; when it happens, a small surprise
+  $('#songLeft').textContent = '';
   if (me) {
+    const bonus = songs.filter(s => s.g === me && s.s !== 'rejected' && s.vs.length >= bonusAt).length;
     const key = 'bonusSeen_' + me;
     let seen = 0;
     try { seen = Number(localStorage.getItem(key) || 0); } catch {}
-    if (bonus > seen) toast('השיר שלך הגיע ל-' + bonusAt + ' לבבות! קיבלת עוד בקשת שיר 🎉', 'ok');
+    if (bonus > seen) toast('השיר שלך אהוב במיוחד! קיבלת עוד בקשת שיר 🎉', 'ok');
     try { localStorage.setItem(key, String(bonus)); } catch {}
   }
 }

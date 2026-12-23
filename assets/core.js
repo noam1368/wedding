@@ -1,5 +1,5 @@
 // Shared code for all the pages: talking to the script, demo mode, uploads, small UI helpers.
-import { CONFIG } from './config.js?v=61da0f6d';
+import { CONFIG } from './config.js?v=a2302d92';
 
 export { CONFIG };
 export const DEMO = !CONFIG.API || new URLSearchParams(location.search).has('demo');
@@ -41,7 +41,7 @@ export const creds = () => { const g = guest(); return g ? { guestId: g.guestId,
 // ---- demo mode: the real server code runs in this browser -------------------
 
 let demoReady = null;
-const DEMO_SEED = 2; // raise when the sample content changes
+const DEMO_SEED = 3; // raise when the sample content changes
 function loadScript(src) {
   return new Promise((res, rej) => {
     const s = document.createElement('script');
@@ -61,8 +61,8 @@ function demoPost(p) { return JSON.parse(doPost({ postData: { contents: JSON.str
 export function demo() {
   if (!demoReady) {
     demoReady = (async () => {
-      await loadScript(ROOT + 'gas/mock.js?v=61da0f6d');
-      await loadScript(ROOT + 'gas/Code.js?v=61da0f6d');
+      await loadScript(ROOT + 'gas/mock.js?v=a2302d92');
+      await loadScript(ROOT + 'gas/Code.js?v=a2302d92');
       let saved = null;
       try { saved = JSON.parse(localStorage.getItem('w_demo_world') || 'null'); } catch { /* */ }
       // new sample content (like the blessing book): start the demo over, once
@@ -101,12 +101,12 @@ function demoThumb(label, hue) {
 }
 
 async function seedDemo() {
-  const people = [['מיכל', '0501111111'], ['אורי', '0502222222'], ['שירה', '0503333333'], ['עמית', '0504444444']];
+  const people = [['מיכל', '0501111111'], ['אורי', '0502222222'], ['שירה', '0503333333'], ['עמית', '0504444444'], ['דנה', '0505555555']];
   const g = people.map(([name, phone]) => demoPost({ action: 'register', name, phone }));
   const as = i => ({ guestId: g[i].guestId, token: g[i].token });
   const songs = [
     [0, 'תל אביב', 'עומר אדם'], [1, 'שמש', 'חנן בן ארי'], [2, 'September', 'Earth, Wind & Fire'],
-    [3, 'איזה מזל', 'התקווה 6'], [1, 'יש לנו אהבה', 'סאבלימינל'],
+    [3, 'איזה מזל', 'התקווה 6'], [4, 'יש לנו אהבה', 'סאבלימינל'], // one song per guest
   ];
   const ids = songs.map(([i, title, artist]) => demoPost({ action: 'addSong', ...as(i), title, artist }).songId);
   [[1, 0], [2, 0], [3, 0], [0, 3], [2, 3], [0, 1]].forEach(([i, s]) => demoPost({ action: 'vote', ...as(i), songId: ids[s], on: true }));

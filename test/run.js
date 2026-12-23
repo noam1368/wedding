@@ -53,6 +53,7 @@ test('register: same phone in any format is the same guest', () => {
 
 test('songs: dedupe by iTunes id and by name, one vote per guest', () => {
   const w = world();
+  vm.runInContext('CFG.MAX_SONGS = 3', w.ctx); // this test asks for several songs
   const a = w.ok({ action: 'register', name: 'דנה', phone: '0521111111' });
   const b = w.ok({ action: 'register', name: 'יוסי', phone: '0522222222' });
   const A = { guestId: a.guestId, token: a.token };
@@ -87,21 +88,28 @@ test('songs: dedupe by iTunes id and by name, one vote per guest', () => {
   assert.strictEqual(list.songs.find(s => s.id === s4.songId).art, '');
 });
 
-test('songs: a song of yours with 5 hearts gives one more request', () => {
+test('songs: one song each; a song of yours with 5 hearts gives one more', () => {
   const w = world();
   const a = w.ok({ action: 'register', name: 'דנה', phone: '0521111111' });
   const A = { guestId: a.guestId, token: a.token };
-  const ids = ['א', 'ב', 'ג'].map(t => w.ok({ action: 'addSong', ...A, title: 'שיר ' + t }).songId);
-  w.err({ action: 'addSong', ...A, title: 'שיר ד' }, 'too_many_songs');
+  const first = w.ok({ action: 'addSong', ...A, title: 'שיר א' }).songId;
+  w.err({ action: 'addSong', ...A, title: 'שיר ב' }, 'too_many_songs');
   const fans = [2, 3, 4, 5].map(i => w.ok({ action: 'register', name: 'אורח ' + i, phone: '052000000' + i }));
-  fans.slice(0, 3).forEach(f => w.ok({ action: 'vote', guestId: f.guestId, token: f.token, songId: ids[0], on: true }));
-  w.err({ action: 'addSong', ...A, title: 'שיר ד' }, 'too_many_songs'); // 4 hearts are not enough
-  w.ok({ action: 'vote', guestId: fans[3].guestId, token: fans[3].token, songId: ids[0], on: true });
+  fans.slice(0, 3).forEach(f => w.ok({ action: 'vote', guestId: f.guestId, token: f.token, songId: first, on: true }));
+  w.err({ action: 'addSong', ...A, title: 'שיר ב' }, 'too_many_songs'); // 4 hearts are not enough
+  w.ok({ action: 'vote', guestId: fans[3].guestId, token: fans[3].token, songId: first, on: true });
   assert.strictEqual(w.ok({ action: 'songs' }).bonusAt, 5);
-  w.ok({ action: 'addSong', ...A, title: 'שיר ד' }); // 5 hearts: one more
-  w.err({ action: 'addSong', ...A, title: 'שיר ה' }, 'too_many_songs');
-  w.ok({ action: 'djSet', key: w.prop('DJ_KEY'), songId: ids[0], status: 'rejected' });
-  w.err({ action: 'addSong', ...A, title: 'שיר ה' }, 'too_many_songs'); // a rejected song gives no bonus (3 still open)
+  const second = w.ok({ action: 'addSong', ...A, title: 'שיר ב' }).songId; // 5 hearts: one more
+  w.err({ action: 'addSong', ...A, title: 'שיר ג' }, 'too_many_songs');
+  w.ok({ action: 'djSet', key: w.prop('DJ_KEY'), songId: second, status: 'approved' });
+  w.err({ action: 'addSong', ...A, title: 'שיר ג' }, 'too_many_songs'); // approved still counts
+  w.ok({ action: 'djSet', key: w.prop('DJ_KEY'), songId: second, status: 'rejected' });
+  w.ok({ action: 'addSong', ...A, title: 'שיר ג' }); // a rejected song does not count: another try
+  const b = w.ok({ action: 'register', name: 'יוסי', phone: '0522222222' });
+  const B = { guestId: b.guestId, token: b.token };
+  const mine = w.ok({ action: 'addSong', ...B, title: 'שיר של יוסי' }).songId;
+  w.ok({ action: 'unsong', ...B, songId: mine });
+  w.ok({ action: 'addSong', ...B, title: 'שיר אחר של יוסי' }); // a removed song does not count
 });
 
 test('book: a long blessing takes a whole free page', () => {
@@ -119,8 +127,10 @@ test('book: a long blessing takes a whole free page', () => {
   assert.strictEqual(c.slot, 0);
 });
 
+
 test('songs: a guest removes a request of theirs while it waits for the DJ', () => {
   const w = world();
+  vm.runInContext('CFG.MAX_SONGS = 3', w.ctx); // this test asks for several songs
   const a = w.ok({ action: 'register', name: 'דנה', phone: '0521111111' });
   const b = w.ok({ action: 'register', name: 'יוסי', phone: '0522222222' });
   const A = { guestId: a.guestId, token: a.token };
@@ -137,6 +147,7 @@ test('songs: a guest removes a request of theirs while it waits for the DJ', () 
   w.ok({ action: 'djSet', key: w.prop('DJ_KEY'), songId: s2.songId, status: 'approved' });
   w.err({ action: 'unsong', ...A, songId: s2.songId }, 'decided');
 });
+
 
 test('songs: played songs, asking again, and the name of who asked', () => {
   const w = world();
@@ -156,12 +167,13 @@ test('songs: played songs, asking again, and the name of who asked', () => {
   vm.runInContext("TABLES.songs.status = ['pending', 'approved', 'rejected']; setupTable(SpreadsheetApp.getActiveSpreadsheet(), 'songs'); TABLES.songs.status = ['pending', 'approved', 'rejected', 'played']", w.ctx);
   const s2 = w.ok({ action: 'addSong', ...B, title: 'שיר ישן' });
   w.ok({ action: 'djSet', key: w.prop('DJ_KEY'), songId: s2.songId, status: 'played' });
-  // a played song frees its place in the guest's open requests
-  ['א', 'ב', 'ג'].forEach(t => w.ok({ action: 'addSong', ...A, title: 'שיר ' + t }));
+  // a played song still counts as the guest's song
+  w.err({ action: 'addSong', ...A, title: 'שיר א' }, 'too_many_songs');
 });
 
-test('songs: limit of open requests, DJ decisions and closing', () => {
+test('songs: DJ decisions and closing', () => {
   const w = world();
+  vm.runInContext('CFG.MAX_SONGS = 3', w.ctx); // this test asks for several songs
   const a = w.ok({ action: 'register', name: 'דנה', phone: '0521111111' });
   const A = { guestId: a.guestId, token: a.token };
   const ids = ['א', 'ב', 'ג'].map(t => w.ok({ action: 'addSong', ...A, title: 'שיר ' + t }).songId);
@@ -170,7 +182,8 @@ test('songs: limit of open requests, DJ decisions and closing', () => {
   w.err({ action: 'djSet', key: 'bad', songId: ids[0], status: 'approved' }, 'auth');
   w.ok({ action: 'djSet', key, songId: ids[0], status: 'approved' });
   w.ok({ action: 'djSet', key, songId: ids[1], status: 'rejected' });
-  w.ok({ action: 'addSong', ...A, title: 'שיר ד' }); // two decided, so there is room again
+  w.ok({ action: 'djSet', key, songId: ids[2], status: 'rejected' });
+  w.ok({ action: 'addSong', ...A, title: 'שיר ד' }); // a rejected song does not count, so there is room again
   const list = w.ok({ action: 'songs' });
   assert.strictEqual(list.songs.find(s => s.id === ids[0]).s, 'approved');
   assert.strictEqual(list.songs.find(s => s.id === ids[1]).s, 'rejected');
