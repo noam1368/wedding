@@ -1,8 +1,8 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
   ringHtml, setRing, sleep, DEMO,
-} from './core.js?v=d3c82125';
-import { initBook, enterBook, videoInfo } from './book.js?v=d3c82125';
+} from './core.js?v=68af2f7d';
+import { initBook, enterBook, videoInfo } from './book.js?v=68af2f7d';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לאלבום', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
@@ -643,7 +643,8 @@ async function checkReset() {
     const gen = String(r.gen ?? '');
     const had = store.get('gen');
     store.set('gen', gen);
-    if (had == null || had === gen) return;
+    // a phone from before the first reset has no gen yet: its old data is from before the reset too
+    if (had === gen || (had == null && !store.get('guest') && !store.get('mine', []).length)) return;
     ['guest', 'mine', 'magThumbs', 'readySeen', 'readyAck', 'magActive', 'blessDraft', 'bookMedia'].forEach(k => store.del(k));
     location.reload();
   } catch { /* offline: check next time */ }
