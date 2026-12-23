@@ -354,6 +354,7 @@ async function loadSongs() {
 }
 
 const meId = () => (guest() || {}).guestId;
+let openSong = '';      // your own request whose remove button is open
 
 // One line: picture, song · singer, the DJ's decision, heart with the count.
 // The guest who asked for a song already counts in it, so their heart is shown full and cannot be changed.
@@ -363,7 +364,10 @@ function songHtml(s, me) {
   const art = s.art ? '<img class="thumb" alt="" loading="lazy" src="' + esc(s.art) + '">' : '<span class="thumb"><svg><use href="#i-note"/></svg></span>';
   const em = s.s === 'approved' ? '<em class="ok">אושר ✓</em>' : s.s === 'rejected' ? '<em class="no">לא הפעם</em>' : own ? '<em class="me">ביקשת</em>' : '';
   const label = own ? 'השיר שביקשת, הלב שלך כבר נספר' : on ? 'הורדת הלב מהשיר ' + esc(s.t) : 'לב לשיר ' + esc(s.t);
-  return '<li class="song st-' + s.s + (own ? ' mine' : '') + '" data-sid="' + esc(s.id) + '">' + art +
+  // your own request: tapping the row opens a remove button on the right (only while the DJ has not decided)
+  const ownAttrs = own ? ' data-own="' + esc(s.id) + '" tabindex="0" role="button" aria-expanded="' + (openSong === s.id) + '" aria-label="' + esc(s.t) + ': השיר שביקשת' + (s.s === 'pending' ? '. לחיצה פותחת הסרה' : '') + '"' : '';
+  const rm = own && s.s === 'pending' ? '<button type="button" class="rmsong" data-unsong="' + esc(s.id) + '" tabindex="' + (openSong === s.id ? 0 : -1) + '">הסרת<br>הבקשה</button>' : '';
+  return '<li class="song st-' + s.s + (own ? ' mine' : '') + (own && openSong === s.id ? ' open' : '') + '" data-sid="' + esc(s.id) + '"' + ownAttrs + '>' + rm + art +
     '<div class="meta"><b dir="auto">' + esc(s.t) + '</b>' + (s.a ? '<i class="dot">·</i><span dir="auto">' + esc(s.a) + '</span>' : '') + em + '</div>' +
     '<button type="button" class="heart' + (on ? ' on' : '') + '" data-vote="' + esc(s.id) + '" aria-pressed="' + on + '"' +
     (s.s === 'rejected' || own ? ' disabled' : '') + ' aria-label="' + label + '" title="' + label + '">' + HEART +
@@ -420,8 +424,42 @@ async function toggleVote(id) {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-vote]');
-  if (b && !b.disabled) toggleVote(b.getAttribute('data-vote'));
+  if (b && !b.disabled) { toggleVote(b.getAttribute('data-vote')); return; }
+  const rm = e.target.closest('[data-unsong]');
+  if (rm) { removeSong(rm.getAttribute('data-unsong')); return; }
+  const own = e.target.closest('[data-own]');
+  if (own) {
+    const id = own.getAttribute('data-own');
+    const sg = songs.find(x => x.id === id);
+    if (sg && sg.s !== 'pending') { toast(sg.s === 'approved' ? 'ה-DJ כבר אישר את השיר, אז אי אפשר להסיר אותו' : 'ה-DJ כבר החליט על השיר הזה'); return; }
+    openSong = openSong === id ? '' : id;
+    renderSongs();
+    return;
+  }
+  if (openSong && !e.target.closest('#songList')) { openSong = ''; renderSongs(); }
 });
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-own]')) { e.preventDefault(); e.target.click(); }
+});
+
+let removing = false;
+async function removeSong(id) {
+  if (removing) return;
+  removing = true;
+  try {
+    await api('unsong', { ...creds(), songId: id });
+    songs = songs.filter(x => x.id !== id);
+    openSong = '';
+    renderSongs();
+    toast('הבקשה הוסרה. אפשר לבקש שיר אחר במקומה', 'ok');
+    loadSongs();
+  } catch (err) {
+    handleErr(err);
+    loadSongs();
+  } finally {
+    removing = false;
+  }
+}
 
 function matchLocal(q) {
   const nq = normText(q);

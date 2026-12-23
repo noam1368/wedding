@@ -9,7 +9,7 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-23.2';
+const VERSION = '2026-12-23.3';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
@@ -107,7 +107,7 @@ function respond(obj) {
 }
 
 const ACTIONS = {
-  ping, register, songs: songsList, addSong, vote,
+  ping, register, songs: songsList, addSong, vote, unsong,
   startUpload, uploadChunk, finishUpload, myStatus,
   djList, djSet, djOpen, phList, phSet, phOpen, phFile, stats,
   book: bookList, bless, unbless,
@@ -416,6 +416,22 @@ function vote(p) {
     }
     cacheDel('songs');
     return { voted: on };
+  });
+}
+
+// אורח מסיר שיר שהוא ביקש, כל עוד ה-DJ לא החליט עליו. הלבבות של השיר נמחקים איתו.
+function unsong(p) {
+  const g = auth(p);
+  return locked(() => {
+    const song = rows('songs').find(s => s.id === p.songId);
+    if (!song) return { removed: true, existed: false }; // כבר הוסר (לחיצה כפולה)
+    if (song.guestId !== g.id) fail('not_yours', 'אפשר להסיר רק שיר שביקשת');
+    if ((song.status || 'pending') !== 'pending') fail('decided', 'ה-DJ כבר החליט על השיר הזה, אז אי אפשר להסיר אותו');
+    const vs = tableSheet('votes');
+    rows('votes').filter(v => v.songId === song.id).map(v => v._row).sort((a, b) => b - a).forEach(r => vs.deleteRow(r));
+    tableSheet('songs').deleteRow(song._row);
+    cacheDel('songs');
+    return { removed: true, existed: true };
   });
 }
 

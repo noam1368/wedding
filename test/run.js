@@ -119,6 +119,25 @@ test('book: a long blessing takes a whole free page', () => {
   assert.strictEqual(c.slot, 0);
 });
 
+test('songs: a guest removes a request of theirs while it waits for the DJ', () => {
+  const w = world();
+  const a = w.ok({ action: 'register', name: 'דנה', phone: '0521111111' });
+  const b = w.ok({ action: 'register', name: 'יוסי', phone: '0522222222' });
+  const A = { guestId: a.guestId, token: a.token };
+  const B = { guestId: b.guestId, token: b.token };
+  const s1 = w.ok({ action: 'addSong', ...A, title: 'שיר אחד' });
+  const s2 = w.ok({ action: 'addSong', ...A, title: 'שיר שני' });
+  w.ok({ action: 'vote', ...B, songId: s1.songId, on: true });
+  w.err({ action: 'unsong', ...B, songId: s1.songId }, 'not_yours');
+  assert.strictEqual(w.ok({ action: 'unsong', ...A, songId: s1.songId }).existed, true);
+  assert.strictEqual(w.ok({ action: 'unsong', ...A, songId: s1.songId }).existed, false); // a second tap
+  let list = w.ok({ action: 'songs' });
+  assert.deepStrictEqual(list.songs.map(s => s.id), [s2.songId]);
+  assert.strictEqual(w.ctx.GasMock.state().sheets.find(x => x.name === 'קולות').data.filter(r => r[0] === s1.songId).length, 0, 'its hearts are gone');
+  w.ok({ action: 'djSet', key: w.prop('DJ_KEY'), songId: s2.songId, status: 'approved' });
+  w.err({ action: 'unsong', ...A, songId: s2.songId }, 'decided');
+});
+
 test('songs: limit of open requests, DJ decisions and closing', () => {
   const w = world();
   const a = w.ok({ action: 'register', name: 'דנה', phone: '0521111111' });
