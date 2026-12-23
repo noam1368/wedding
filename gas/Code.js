@@ -9,7 +9,7 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-24.1';
+const VERSION = '2026-12-24.2';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
@@ -109,7 +109,7 @@ function respond(obj) {
 
 const ACTIONS = {
   ping, register, songs: songsList, addSong, vote, unsong, gallery,
-  startUpload, uploadChunk, finishUpload, myStatus,
+  startUpload, uploadChunk, finishUpload, myStatus, clientError,
   djList, djSet, djOpen, phList, phSet, phOpen, phFile, stats,
   book: bookList, bless, unbless,
 };
@@ -622,6 +622,18 @@ function fairQueue(mags) {
   return waiting.sort((a, b) => a.round - b.round || byTime(a, b));
 }
 
+// העלאה שנכשלה בטלפון של אורח נרשמת בגיליון "שגיאות", כדי שנוכל לראות מה קרה. עד 20 בשעה לכל אורח.
+function clientError(p) {
+  const g = auth(p);
+  const k = 'cerr_' + g.id;
+  const n = Number(cacheGet(k)) || 0;
+  if (n >= 20) return { logged: false };
+  cachePut(k, n + 1, 3600);
+  const f = x => clean(x, 300);
+  logError('phone:' + clean(p.where, 20), g.id, [f(p.code), f(p.step), f(p.msg), 'size=' + f(p.size), 'mime=' + f(p.mime), f(p.name), f(p.ua)].join(' | '));
+  return { logged: true };
+}
+
 function myStatus(p) {
   const g = auth(p);
   const mags = rows('magnets');
@@ -630,6 +642,7 @@ function myStatus(p) {
     name: g.name,
     magnetsOpen: prop('MAGNETS_OPEN') !== '0',
     waiting: queue.length,
+    maxWaiting: CFG.MAX_WAITING_MAGNETS,
     magnets: mags.filter(m => m.guestId === g.id).sort(byTime).map(m => ({
       id: m.id, s: m.status, at: m.createdAt, printedAt: m.printedAt,
       pos: m.status === 'waiting' ? queue.findIndex(q => q.id === m.id) + 1 : 0,

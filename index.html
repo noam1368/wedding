@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=Frank+Ruhl+Libre:wght@500;700;900&family=Bellefair&family=Playpen+Sans+Hebrew:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=a88e32d7">
-<link rel="stylesheet" href="assets/book.css?v=a88e32d7">
+<link rel="stylesheet" href="assets/style.css?v=73f1a2d3">
+<link rel="stylesheet" href="assets/book.css?v=73f1a2d3">
 <style>
   .hero { position: relative; color: var(--ink); text-align: center; padding: calc(16px + env(safe-area-inset-top)) 16px 22px; overflow: hidden; }
   /* branches and blossoms behind the whole page, staying in place while it scrolls */
@@ -46,8 +46,8 @@
   /* the navigation bar: under the header, it stays at the top of the screen while scrolling */
   .navbar { position: sticky; top: 0; z-index: 20; display: flex; justify-content: space-between; gap: 2px; padding: 6px 6px; margin: 0 0 14px;
     background: color-mix(in srgb, var(--sage) 22%, var(--card)); border-top: 1px solid color-mix(in srgb, var(--sage) 35%, var(--line)); border-bottom: 1px solid color-mix(in srgb, var(--sage) 35%, var(--line)); box-shadow: 0 4px 14px rgba(60, 50, 35, .14); }
-  .navbar a { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 58px; padding: 4px 4px; border-radius: 14px;
-    color: var(--muted); text-decoration: none; font-size: clamp(12px, 3.4vw, 14px); font-weight: 800; line-height: 1.1; text-align: center; white-space: nowrap; }
+  .navbar a { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 58px; padding: 4px 4px; border-radius: 14px;
+    color: var(--muted); text-decoration: none; font-size: clamp(12px, 3.4vw, 14px); font-weight: 800; line-height: 1.1; text-align: center; white-space: normal; text-wrap: balance; }
   .navbar a svg { width: 25px; height: 25px; }
   .navbar a[aria-current=page] { background: var(--card); color: var(--green); box-shadow: inset 0 -3px 0 var(--green), 0 1px 3px rgba(60, 50, 35, .12); }
   .navbar a.gift { color: var(--sage); }
@@ -208,9 +208,9 @@
 
 <nav class="navbar" aria-label="הכלים">
   <a href="#magnet" data-nav="magnet"><svg aria-hidden="true"><use href="#i-magnet"/></svg>מגנט למזכרת<span id="magBadge" class="badge hidden">מוכן!</span></a>
-  <a href="#book" data-nav="book"><svg aria-hidden="true"><use href="#i-book"/></svg>ספר ברכות</a>
+  <a href="#book" data-nav="book"><svg aria-hidden="true"><use href="#i-book"/></svg>ספר הברכות</a>
   <a href="#songs" data-nav="songs"><svg aria-hidden="true"><use href="#i-music"/></svg>בקשת שיר</a>
-  <a href="#photos" data-nav="photos"><svg aria-hidden="true"><use href="#i-camera"/></svg>תמונות לזוג</a>
+  <a href="#photos" data-nav="photos"><svg aria-hidden="true"><use href="#i-camera"/></svg>תמונות לאלבום</a>
   <a class="gift" id="giftNav" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-gift"/></svg>מתנה</a>
 </nav>
 
@@ -227,7 +227,7 @@
         <p class="lead">איזה כיף שבאתם! 🥂</p>
         <p>הערב הזה לא שלם בלעדיכם, אז הכנו לכם כמה דברים:</p>
         <ul class="welist">
-          <li><a href="#magnet"><svg aria-hidden="true"><use href="#i-magnet"/></svg><span><b>מגנט למזכרת</b> · תמונה שלכם שתיקחו הביתה על המקרר</span></a></li>
+          <li><a href="#magnet"><svg aria-hidden="true"><use href="#i-magnet"/></svg><span><b>תמונה משלכם</b> · מגנט שתיקחו הביתה על המקרר</span></a></li>
           <li><a href="#book"><svg aria-hidden="true"><use href="#i-book"/></svg><span><b>ספר ברכות</b> · כמה מילים מהלב שנשמור לתמיד</span></a></li>
           <li><a href="#songs"><svg aria-hidden="true"><use href="#i-music"/></svg><span><b>בקשת שיר</b> · השיר שיקפיץ אתכם לרחבה</span></a></li>
           <li><a href="#photos"><svg aria-hidden="true"><use href="#i-camera"/></svg><span><b>תמונות לזוג</b> · הרגעים שתפסתם מהערב</span></a></li>
@@ -270,8 +270,7 @@
   <section id="v-magnet" class="view hidden">
     <div class="wrap stack">
       <div class="card intro">
-        <p>בחרו תמונה, שאקו הצלם ידפיס לכם מגנט, ואנחנו נגיד לכם כשהוא מוכן.</p>
-        <p class="muted small">אפשר עד 3 תמונות בתור בבת אחת.</p>
+        <p>צרו ועצבו תמונה משלכם, שאקו הצלם ידפיס לכם אותה על המגנט, ואנחנו נעדכן אתכם כשהיא תהיה מוכנה.</p>
       </div>
       <button type="button" id="pickMagBtn" class="btn primary big block"><svg><use href="#i-magnet"/></svg> בחירת תמונה</button>
       <input id="pickMag" type="file" accept="image/jpeg" class="sr" tabindex="-1" aria-hidden="true">
@@ -292,10 +291,10 @@
   <section id="v-songs" class="view hidden">
     <div class="wrap stack">
       <form id="songForm" class="card">
-        <label class="field"><span>איזה שיר יקפיץ אתכם לרחבה?</span>
-          <input id="songQ" type="text" placeholder="שם השיר והזמר" enterkeyhint="send" maxlength="120" autocomplete="off">
+        <label class="field"><span class="sr">שם השיר והזמר</span>
+          <input id="songQ" type="text" placeholder="איזה שיר יקפיץ אתכם לרחבה?" enterkeyhint="send" maxlength="120" autocomplete="off">
         </label>
-        <button class="btn primary block" id="songGo">שליחה ל-DJ</button>
+        <button class="btn primary block" id="songGo">שלח ל-DJ Shoham</button>
         <p id="songLeft" class="muted small" style="margin:8px 0 0"></p>
       </form>
       <div id="songResults" class="card hidden"></div>
@@ -358,6 +357,13 @@
   <div class="panel viewpanel" id="bviewBody"></div>
 </div>
 
+<div id="magFull" class="sheet mini hidden" role="dialog" aria-modal="true" aria-labelledby="magFullTitle">
+  <div class="panel">
+    <p id="magFullTitle" class="regtitle"><b>יש לכם כבר 3 תמונות בתור 🧲</b></p>
+    <p class="muted small" style="text-align:center;margin:-6px 0 12px">שאקו הצלם עובד עליהן. ברגע שאחת תודפס, תוכלו לשלוח עוד תמונה.</p>
+    <div class="btnrow"><button type="button" class="btn primary block" id="magFullOk">הבנתי</button></div>
+  </div>
+</div>
 <div id="shareAsk" class="sheet mini hidden" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
   <div class="panel">
     <p id="shareTitle" class="regtitle"><b>לשתף עם כל האורחים?</b></p>
@@ -391,6 +397,6 @@
   </form>
 </div>
 
-<script type="module" src="assets/guest.js?v=a88e32d7"></script>
+<script type="module" src="assets/guest.js?v=73f1a2d3"></script>
 </body>
 </html>

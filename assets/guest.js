@@ -1,11 +1,11 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
   ringHtml, setRing, sleep,
-} from './core.js?v=a88e32d7';
-import { initBook, enterBook, videoInfo } from './book.js?v=a88e32d7';
+} from './core.js?v=73f1a2d3';
+import { initBook, enterBook, videoInfo } from './book.js?v=73f1a2d3';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
-const TITLES = { photos: 'תמונות לזוג', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
+const TITLES = { photos: 'תמונות לאלבום', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
 const VIEWS = ['home', 'photos', 'magnet', 'songs', 'book'];
 let stopPoll = null;
 
@@ -101,6 +101,14 @@ $('#regForm').addEventListener('submit', async e => {
   }
 });
 
+// a failed upload is written to the "שגיאות" sheet, so we can see what went wrong on a guest's phone
+function reportErr(where, err, file) {
+  try {
+    api('clientError', { ...creds(), where, code: err && err.code || '', step: err && err.step || '', msg: String(err && err.message || err).slice(0, 300),
+      size: file ? file.size : '', mime: file ? file.type : '', name: file ? String(file.name || '').slice(-40) : '', ua: navigator.userAgent.slice(0, 160) }, { retries: 0, timeout: 15000 }).catch(() => {});
+  } catch { /* never let the report break the page */ }
+}
+
 function handleErr(err) {
   if (err.code === 'auth') { toast('צריך להירשם שוב', 'err'); openReg(); return; }
   toast(err.message || 'אופס, משהו השתבש. נסו שוב?', 'err');
@@ -122,7 +130,7 @@ const videoFree = () => Date.now() >= Date.parse((CONFIG.VIDEO || {}).freeFrom |
 // how long and how big a video may be: short during the evening, free from the day after
 function videoLimitText() {
   const V = CONFIG.VIDEO;
-  return videoFree() ? 'סרטונים עד ' + V.mbAfter + 'MB, בכל אורך.' : 'סרטונים עד דקה. סרטונים ארוכים? משתיים בלילה אפשר להעלות אותם בכל אורך, גם בדרך הביתה.';
+  return videoFree() ? 'סרטונים עד ' + V.mbAfter + 'MB, בכל אורך.' : 'יצא לכם סרטון ארוך? משתיים בלילה אפשר להעלות אותו בכל אורך, גם בדרך הביתה.';
 }
 // before sending: share with everyone in the gallery, or only with Noam and Moriel (asked every time)
 function askShare() {
@@ -187,6 +195,7 @@ async function run(it) {
   } catch (err) {
     it.state = 'err';
     it.err = err.message || 'לא נשלחה';
+    reportErr('couple', err, it.file);
     if (err.code === 'auth') { queue.forEach(x => { if (x.state === 'wait') x.state = 'err'; }); handleErr(err); }
   }
   renderItem(it);
@@ -250,8 +259,19 @@ function renderMine() {
 let magFile = null;
 let magBusy = false;
 
+let magWaiting = 0, magMax = 3; // from the last myStatus
+function magFull() {
+  const box = $('#magFull');
+  $('#magFullTitle b').textContent = 'יש לכם כבר ' + magMax + ' תמונות בתור 🧲';
+  const close = () => { box.classList.add('hidden'); box.onclick = null; };
+  box.onclick = e => { if (e.target === box) close(); };
+  $('#magFullOk').onclick = close;
+  box.classList.remove('hidden');
+  $('#magFullOk').focus();
+}
 $('#pickMagBtn').addEventListener('click', () => {
   if (!needGuest(() => toast('עכשיו אפשר לבחור תמונה'))) return;
+  if (magWaiting >= magMax) { magFull(); loadMagnets(); return; }
   $('#pickMag').click();
 });
 $('#pickMag').addEventListener('change', async e => {
@@ -298,6 +318,8 @@ $('#magSend').addEventListener('click', async () => {
     loadMagnets();
   } catch (err) {
     setRing($('#magRing .ring'), 0, 'err');
+    reportErr('magnet', err, magFile);
+    if (err.code === 'too_many_magnets') { magBusy = false; resetMag(); loadMagnets(); magFull(); return; }
     handleErr(err);
   } finally {
     magBusy = false;
@@ -319,6 +341,8 @@ async function loadMagnets() {
   let r;
   try { r = await api('myStatus', creds(), { retries: 0 }); } catch (err) { if (err.code === 'auth') handleErr(err); return; }
   const thumbs = store.get('magThumbs', {});
+  magWaiting = r.magnets.filter(m => m.s === 'waiting').length;
+  if (r.maxWaiting) magMax = r.maxWaiting;
   const list = r.magnets.slice().reverse();
   $('#magList').innerHTML = list.length ? list.map(m => magHtml(m, thumbs)).join('') : '<li class="empty">עוד לא שלחת תמונה.</li>';
   notifyReady(r.magnets);

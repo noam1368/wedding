@@ -121,6 +121,24 @@ test('gallery: only photos the guest chose to share, newest first, not hidden on
   list = w.ok({ action: 'gallery' }).items;
   assert.deepStrictEqual(list.map(x => x.f), [c.fileId]);
 });
+test('magnets: the third one goes in, the fourth waits; a failed upload on a phone is logged', () => {
+  const w = world();
+  const g = w.ok({ action: 'register', name: 'נועם', phone: '0521234567' });
+  const G = { guestId: g.guestId, token: g.token };
+  const send = name => {
+    const st = w.ok({ action: 'startUpload', ...G, kind: 'magnet', name, size: 900000, mime: 'image/jpeg' });
+    const f = w.ctx.GasMock.completeSession(st.sessionUrl);
+    return w.ok({ action: 'finishUpload', ...G, uploadId: st.uploadId, fileId: f.id });
+  };
+  send('1.jpg'); send('2.jpg'); send('3.jpg');
+  const st = w.ok({ action: 'myStatus', ...G });
+  assert.strictEqual(st.magnets.filter(m => m.s === 'waiting').length, 3);
+  assert.strictEqual(st.maxWaiting, 3);
+  assert.strictEqual(w.call({ action: 'startUpload', ...G, kind: 'magnet', name: '4.jpg', size: 900000, mime: 'image/jpeg' }).error, 'too_many_magnets');
+  assert.strictEqual(w.ok({ action: 'clientError', ...G, where: 'magnet', code: 'file_unreadable', msg: 'x', size: 5, mime: 'image/jpeg' }).logged, true);
+  const log = vm.runInContext("rows('log')", w.ctx);
+  assert.ok(log.some(r => r.action === 'phone:magnet' && /file_unreadable/.test(r.error)));
+});
 test('book: a long blessing takes a whole free page', () => {
   const w = world();
   const g = [1, 2, 3].map(i => w.ok({ action: 'register', name: 'אורח ' + i, phone: '052100000' + i }));

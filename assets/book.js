@@ -1,7 +1,7 @@
 // The blessing book on the guest page: everyone reads everyone's blessings, page by page,
 // and writes theirs in a free place. Two places on each page. Photos and videos are kept in Drive.
-import { PageFlip } from './vendor/page-flip.module.js?v=a88e32d7';
-import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep } from './core.js?v=a88e32d7';
+import { PageFlip } from './vendor/page-flip.module.js?v=73f1a2d3';
+import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep } from './core.js?v=73f1a2d3';
 
 const PER_PAGE = 2;
 // the shape of the book: wide (landscape, the two places side by side) or tall (portrait, one above the other)
@@ -112,7 +112,7 @@ function pageInner(i, total) {
   if (i === 0) return coverHtml();
   if (i === total - 1) return backHtml();
   const a = (i - 1) * PER_PAGE;
-  const arrow = '<button type="button" class="pgnext" data-next aria-label="לעמוד הבא"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>';
+  const arrow = '<button type="button" class="pgnext" data-next aria-label="לעמוד הבא"><svg viewBox="0 0 14 36" aria-hidden="true"><path d="M11 3L3 18l8 15"/></svg></button>';
   const slots = isFullPage(a) ? '<div class="slots one">' + slotHtml(a, true) + arrow + '</div>' : '<div class="slots">' + slotHtml(a) + slotHtml(a + 1) + arrow + '</div>';
   return slots + '<span class="pno">' + i + '</span>';
 }

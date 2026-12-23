@@ -208,13 +208,13 @@
   .bookstage.wide { width: min(100%, 1060px, calc((100vh - 260px) * 2.86)); width: min(100%, 1060px, calc((100svh - 260px) * 2.86)); }
 }
 
-/* '>' between the two blessings: turns to the next page */
+/* '<' between the two blessings: turns to the next page */
 .pgnext {
-  position: absolute; z-index: 3; top: 50%; left: -4px; transform: translateY(-50%);
-  width: 34px; height: 34px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
-  border: 1px solid rgba(150, 110, 60, .35); background: rgba(255, 252, 244, .95); color: #9a6a3a;
-  box-shadow: 0 2px 6px rgba(80, 50, 20, .18);
+  position: absolute; z-index: 3; top: 50%; left: -16px; transform: translateY(-50%);
+  width: 30px; height: 50px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer;
+  color: #9a6a3a; -webkit-tap-highlight-color: transparent;
 }
-.pgnext svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.pgnext:active { transform: translateY(-50%) scale(.92); }
-.wide .pgnext { top: auto; bottom: -6px; left: 50%; transform: translateX(-50%); }
+.pgnext svg { width: 14px; height: 36px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round;
+  filter: drop-shadow(0 0 2px rgba(255, 252, 244, .95)); }
+.pgnext:active svg { transform: translateX(-3px); }
+.wide .pgnext { top: auto; bottom: -10px; left: 50%; transform: translateX(-50%); }
