@@ -120,8 +120,8 @@
 @keyframes glow { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--green-2) 50%, transparent); } }
 
 .goldbtn {
-  display: flex; margin: 4px auto 0; min-height: 48px; padding: 8px 26px; border-radius: 999px; font-weight: 800; font-size: 17px;
-  border: 1px solid #a8803f; color: #3f2a14; box-shadow: 0 2px 8px rgba(120, 85, 35, .25), inset 0 1px 0 rgba(255, 250, 230, .7);
+  display: block; width: fit-content; margin: 4px auto 0; min-height: 48px; padding: 8px 30px; border-radius: 999px; font: 700 18px/1.2 'Frank Ruhl Libre', serif;
+  border: 1px solid #a8803f; color: #5b3315; text-shadow: 0 1px 0 rgba(255, 245, 215, .7); box-shadow: 0 2px 8px rgba(120, 85, 35, .25), inset 0 1px 0 rgba(255, 250, 230, .7);
   background: linear-gradient(115deg, #c99a52 0%, #f3dc9e 40%, #d4a85e 62%, #f7e6b4 85%, #c99a52 100%);
 }
 .goldbtn:active { transform: scale(.97); }
