@@ -11,10 +11,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=Frank+Ruhl+Libre:wght@500;700;900&family=Bellefair&family=Playpen+Sans+Hebrew:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=13bba526">
-<link rel="stylesheet" href="assets/book.css?v=13bba526">
+<link rel="stylesheet" href="assets/style.css?v=73a3ad62">
+<link rel="stylesheet" href="assets/book.css?v=73a3ad62">
 <style>
-  .hero { position: relative; color: var(--ink); text-align: center; padding: calc(36px + env(safe-area-inset-top)) 16px 22px; overflow: hidden; }
+  .hero { position: relative; color: var(--ink); text-align: center; padding: calc(16px + env(safe-area-inset-top)) 16px 22px; overflow: hidden; }
   /* branches and blossoms behind the whole page, staying in place while it scrolls */
   .bgdeco { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
   .bgdeco img { position: absolute; }
@@ -22,7 +22,7 @@
   .bgdeco .b2 { bottom: 0; left: 0; width: clamp(300px, 52vw, 860px); opacity: .9; }
   @media (max-width: 700px) {
     .bgdeco .b1 { width: 128px; }
-    .hero { padding-top: calc(86px + env(safe-area-inset-top)); }
+    .hero { padding-top: calc(52px + env(safe-area-inset-top)); }
     .wifi { padding-bottom: 40vw !important; } /* the end of the page shows the cloud, under the text */
   }
   body:not([data-view=home]) .bgdeco { opacity: .55; }
@@ -340,6 +340,6 @@
   </form>
 </div>
 
-<script type="module" src="assets/guest.js?v=13bba526"></script>
+<script type="module" src="assets/guest.js?v=73a3ad62"></script>
 </body>
 </html>
