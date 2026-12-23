@@ -95,7 +95,6 @@ const GOLD_NAMES = '<p class="foil names">נועם ומוריאל</p>';
 function coverHtml() {
   const n = data.items.length;
   return '<img class="art tr" src="assets/art/branch-corner.webp" alt="" aria-hidden="true">' +
-    '<img class="art bl" src="assets/art/cloud-sprig.webp" alt="" aria-hidden="true">' +
     '<p class="kicker">ספר הברכות של</p>' + GOLD_NAMES +
     '<p class="foil date" dir="ltr">27 · 12 · 2026</p>' +
     '<span class="foil rule" aria-hidden="true">❦</span>' +
