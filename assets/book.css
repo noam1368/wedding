@@ -5,7 +5,7 @@
 .f-assistant { font-family: 'Assistant', sans-serif; font-size: 16.5px; }
 .f-playpen { font-family: 'Playpen Sans Hebrew', 'Assistant', sans-serif; font-size: 15px; }
 
-.bookwrap { max-width: 580px; margin: 0 auto; padding: 14px 14px 44px; overflow-x: clip; }
+.bookwrap { max-width: 580px; margin: 0 auto; padding: 14px 14px 96px; overflow-x: clip; } /* room below for the light/dark button */
 #v-book { overflow-x: clip; }
 .booktools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
 .booktools #bookCount { margin-inline-start: auto; }
@@ -119,6 +119,12 @@
 .slot.glow { animation: glow 1.1s ease-in-out 3; }
 @keyframes glow { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--green-2) 50%, transparent); } }
 
+.goldbtn {
+  display: flex; margin: 4px auto 0; min-height: 48px; padding: 8px 26px; border-radius: 999px; font-weight: 800; font-size: 17px;
+  border: 1px solid #a8803f; color: #3f2a14; box-shadow: 0 2px 8px rgba(120, 85, 35, .25), inset 0 1px 0 rgba(255, 250, 230, .7);
+  background: linear-gradient(115deg, #c99a52 0%, #f3dc9e 40%, #d4a85e 62%, #f7e6b4 85%, #c99a52 100%);
+}
+.goldbtn:active { transform: scale(.97); }
 .booknav { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: min(100%, 520px); margin: 18px auto 0; }
 .navbtn {
   display: inline-flex; align-items: center; gap: 4px; min-height: 46px; padding: 6px 16px; border-radius: 999px; cursor: pointer;

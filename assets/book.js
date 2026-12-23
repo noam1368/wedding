@@ -100,7 +100,6 @@ function coverHtml() {
     '<p class="foil date" dir="ltr">27 · 12 · 2026</p>' +
     '<span class="foil rule" aria-hidden="true">❦</span>' +
     '<p class="lead">דפדפו, קראו את הברכות של כולם, ומצאו מקום פנוי לברכה שלכם.</p>' +
-    '<button type="button" class="btn primary" data-free="1">למקום הפנוי</button>' +
     '<p class="sofar">' + (!loaded ? 'טוען את הספר…' : n ? 'כבר נכתבו ' + n + ' ברכות' : 'עוד אין ברכות. תהיו הראשונים!') + '</p>';
 }
 function backHtml() {
