@@ -1,7 +1,7 @@
 // The blessing book on the guest page: everyone reads everyone's blessings, page by page,
 // and writes theirs in a free place. Two places on each page. Photos and videos are kept in Drive.
-import { PageFlip } from './vendor/page-flip.module.js?v=72bf2247';
-import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep } from './core.js?v=72bf2247';
+import { PageFlip } from './vendor/page-flip.module.js?v=350780da';
+import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep } from './core.js?v=350780da';
 
 const PER_PAGE = 2;
 // the shape of the book: wide (landscape, the two places side by side) or tall (portrait, one above the other)
@@ -99,7 +99,7 @@ function coverHtml() {
     '<p class="kicker">ספר הברכות של</p>' + GOLD_NAMES +
     '<p class="foil date" dir="ltr">27 · 12 · 2026</p>' +
     '<span class="foil rule" aria-hidden="true">❦</span>' +
-    '<p class="lead">דפדפו, קראו את הברכות של כולם, ומצאו מקום פנוי לברכה שלכם.</p>' +
+    '<p class="lead">דפדפו, תתרגשו, ותשאירו לנו כמה מילים מהלב.</p>' +
     (loaded ? '' : '<p class="sofar">טוען את הספר…</p>');
 }
 function backHtml() {
@@ -373,7 +373,7 @@ async function send(e) {
     clearMedia();
     $('#bless').classList.add('hidden');
     toast(out.moved ? 'המקום נתפס רגע לפניכם, אז הברכה נכנסה למקום הפנוי הבא' :
-      long && pageOfSlot(out.slot) !== pageOfSlot(pending.slot) ? 'הברכה ארוכה, אז היא קיבלה עמוד שלם משלה (עמוד ' + pageOfSlot(out.slot) + '). תודה!' : out.existed ? 'הברכה כבר בספר' : 'הברכה נכנסה לספר. תודה!', 'ok');
+      long && pageOfSlot(out.slot) !== pageOfSlot(pending.slot) ? 'תודה! הברכה שלכם קיבלה עמוד שלם משלה (עמוד ' + pageOfSlot(out.slot) + '), ומחר נקרא אותה ונתרגש ❤️' : out.existed ? 'הברכה כבר בספר' : 'תודה! הברכה שלכם נכתבה, ומחר נקרא אותה ונתרגש ❤️', 'ok');
     turn(pageOfSlot(out.slot), () => glow(out.slot));
     setTimeout(loadBook, 1500);
   } catch (err) {

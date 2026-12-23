@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=Frank+Ruhl+Libre:wght@500;700;900&family=Bellefair&family=Playpen+Sans+Hebrew:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=72bf2247">
-<link rel="stylesheet" href="assets/book.css?v=72bf2247">
+<link rel="stylesheet" href="assets/style.css?v=350780da">
+<link rel="stylesheet" href="assets/book.css?v=350780da">
 <style>
   .hero { position: relative; color: var(--ink); text-align: center; padding: calc(16px + env(safe-area-inset-top)) 16px 22px; overflow: hidden; }
   /* branches and blossoms behind the whole page, staying in place while it scrolls */
@@ -57,7 +57,13 @@
   /* the opening screen */
   .welcome { text-align: center; }
   .welcome p { margin: 0 0 8px; font-size: 17px; line-height: 1.5; }
-  .welcome .lead { font: 700 21px/1.35 var(--serif); margin-bottom: 10px; }
+  .welcome .lead { font: 800 23px/1.35 var(--serif); margin-bottom: 6px; }
+  .welist { list-style: none; margin: 10px 0 8px; padding: 0; display: grid; gap: 4px; text-align: start; }
+  .welist a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; color: var(--ink); text-decoration: none; font-size: 16px; line-height: 1.3; }
+  .welist a:active, .welist a:hover { background: var(--soft); }
+  .welist svg { flex: none; width: 24px; height: 24px; color: var(--green); }
+  .welist .wegift svg { color: var(--sage); }
+  .welist b { font-weight: 800; }
 
   .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; position: relative; }
   .tile { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 150px; padding: 16px 14px; border-radius: var(--r);
@@ -196,12 +202,20 @@
   <section id="v-home" class="view">
     <div class="wrap">
       <div class="card welcome">
-        <p class="lead">שמחים שאתם כאן איתנו!</p>
-        <p>בסרגל למעלה: מגנט למזכרת שהצלם מדפיס, ספר ברכות, בקשת שיר מה-DJ, תמונות לזוג ומתנה.</p>
+        <p class="lead">איזה כיף שבאתם! 🥂</p>
+        <p>הערב הזה לא שלם בלעדיכם, אז הכנו לכם כמה דברים:</p>
+        <ul class="welist">
+          <li><a href="#magnet"><svg aria-hidden="true"><use href="#i-magnet"/></svg><span><b>מגנט למזכרת</b> · תמונה שלכם שתיקחו הביתה על המקרר</span></a></li>
+          <li><a href="#book"><svg aria-hidden="true"><use href="#i-book"/></svg><span><b>ספר ברכות</b> · כמה מילים מהלב שנשמור לתמיד</span></a></li>
+          <li><a href="#songs"><svg aria-hidden="true"><use href="#i-music"/></svg><span><b>בקשת שיר</b> · השיר שיקפיץ אתכם לרחבה</span></a></li>
+          <li><a href="#photos"><svg aria-hidden="true"><use href="#i-camera"/></svg><span><b>תמונות לזוג</b> · הרגעים שתפסתם מהערב</span></a></li>
+          <li><a class="wegift" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-gift"/></svg><span><b>מתנה</b> · אם בא לכם לפנק 😉</span></a></li>
+        </ul>
+        <p class="muted small">הכול מחכה לכם גם בסרגל למעלה.</p>
       </div>
     </div>
     <div class="wifi" id="wifiLine">
-      <p>האפליקציה נתקעת? התחברו ל-Wi-Fi:</p>
+      <p>נתקע? התחברו ל-Wi-Fi שלנו:</p>
       <p>שם רשת: <b dir="ltr" id="wifiName"></b></p>
       <p>סיסמה: <b dir="ltr" id="wifiPass"></b> <button type="button" class="copybtn" id="wifiCopy" aria-label="העתקת הסיסמה"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>העתקה</button></p>
     </div>
@@ -211,8 +225,8 @@
   <section id="v-photos" class="view hidden">
     <div class="wrap stack">
       <div class="card intro">
-        <p>בחרו תמונות וסרטונים מהגלריה, אפשר כמה בבת אחת. הם נשלחים לתיקייה פרטית של נועם ומוריאל, ואף אורח אחר לא רואה אותם.</p>
-        <p class="muted small">הכול נשלח באיכות המקורית. השאירו את הדף פתוח עד שהכול נשלח.</p>
+        <p>צילמתם אותנו או רוצים לשתף אותנו ברגעים שלכם מהערב? שלחו לנו דחוף!</p>
+        <p class="muted small">השאירו את הדף פתוח עד שהכול נשלח.</p>
         <p class="muted small" id="videoNote"></p>
       </div>
       <button type="button" id="pickPhotosBtn" class="btn primary big block"><svg><use href="#i-camera"/></svg> בחירת תמונות וסרטונים</button>
@@ -230,7 +244,7 @@
   <section id="v-magnet" class="view hidden">
     <div class="wrap stack">
       <div class="card intro">
-        <p>בחרו תמונה אחת. צלם המגנטים ידפיס אותה, ואת המגנט אוספים בעמדת המגנטים. הדף יגיד לכם כשהוא מוכן.</p>
+        <p>בחרו תמונה, שאקו הצלם ידפיס לכם מגנט, ואנחנו נגיד לכם כשהוא מוכן.</p>
         <p class="muted small">אפשר עד 3 תמונות בתור בבת אחת.</p>
       </div>
       <button type="button" id="pickMagBtn" class="btn primary big block"><svg><use href="#i-magnet"/></svg> בחירת תמונה</button>
@@ -252,7 +266,7 @@
   <section id="v-songs" class="view hidden">
     <div class="wrap stack">
       <form id="songForm" class="card">
-        <label class="field"><span>איזה שיר תרצו לבקש?</span>
+        <label class="field"><span>איזה שיר יקפיץ אתכם לרחבה?</span>
           <input id="songQ" type="text" placeholder="שם השיר והזמר" enterkeyhint="send" maxlength="120" autocomplete="off">
         </label>
         <button class="btn primary block" id="songGo">שליחה ל-DJ</button>
@@ -340,6 +354,6 @@
   </form>
 </div>
 
-<script type="module" src="assets/guest.js?v=72bf2247"></script>
+<script type="module" src="assets/guest.js?v=350780da"></script>
 </body>
 </html>

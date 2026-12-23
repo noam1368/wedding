@@ -1,8 +1,8 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
   ringHtml, setRing, sleep,
-} from './core.js?v=72bf2247';
-import { initBook, enterBook, videoInfo } from './book.js?v=72bf2247';
+} from './core.js?v=350780da';
+import { initBook, enterBook, videoInfo } from './book.js?v=350780da';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לזוג', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
@@ -49,9 +49,10 @@ if (CONFIG.WIFI && CONFIG.WIFI.name) {
   });
 } else $('#wifiLine').remove();
 
-const gift = $('#giftNav');
-if (/^https:\/\//.test(CONFIG.PAY_URL)) gift.href = CONFIG.PAY_URL;
-else { gift.removeAttribute('href'); gift.classList.add('soon'); }
+document.querySelectorAll('#giftNav, .wegift').forEach(gift => {
+  if (/^https:\/\//.test(CONFIG.PAY_URL)) gift.href = CONFIG.PAY_URL;
+  else { gift.removeAttribute('href'); gift.classList.add('soon'); }
+});
 
 function renderWho() {
   const g = guest();
@@ -200,7 +201,7 @@ function renderSummary() {
   const left = queue.filter(x => x.state === 'wait' || x.state === 'up').length;
   const el = $('#upSummary');
   el.classList.toggle('hidden', !queue.length);
-  el.textContent = left ? 'נשלחו ' + done + ' מתוך ' + queue.length + '. השאירו את הדף פתוח עד הסוף.' : (done === 1 ? 'נשלח קובץ אחד' : 'נשלחו ' + done + ' קבצים') + '. תודה!';
+  el.textContent = left ? 'נשלחו ' + done + ' מתוך ' + queue.length + '. השאירו את הדף פתוח עד הסוף.' : 'תודה שאתם משתפים אותנו ברגעים שלכם ❤️';
 }
 $('#upList').addEventListener('click', e => {
   const id = e.target.getAttribute('data-retry');
@@ -274,7 +275,7 @@ $('#magSend').addEventListener('click', async () => {
     if (th) thumbs[r.id] = th.url;
     store.set('magThumbs', thumbs);
     store.set('magActive', true);
-    toast('התמונה בתור להדפסה!', 'ok');
+    toast('התמונה אצל שאקו הצלם, עוד רגע היא מגנט!', 'ok');
     magBusy = false;
     resetMag();
     loadMagnets();
@@ -312,7 +313,7 @@ function notifyReady(mags) {
   const fresh = mags.filter(m => m.s === 'printed' && !seen.includes(m.id));
   if (!fresh.length) return false;
   store.set('readySeen', seen.concat(fresh.map(m => m.id)));
-  toast('המגנט שלך מוכן! אפשר לאסוף בעמדת המגנטים', 'ok');
+  toast('המגנט שלכם מחכה לכם בעמדה! 🧲', 'ok');
   try { navigator.vibrate && navigator.vibrate([120, 80, 120]); } catch { /* */ }
   return true;
 }
@@ -550,7 +551,7 @@ async function requestSong(r) {
   try {
     const out = await api('addSong', { ...creds(), title: r.t, artist: r.a, itunesId: r.id, art: r.art });
     if (out.existed) toast(out.own ? 'כבר ביקשת את השיר הזה' : out.status === 'rejected' ? 'השיר הזה כבר ברשימה, וה-DJ החליט לא לנגן אותו' : 'השיר כבר ברשימה. הוספנו לו לב ממך', 'ok');
-    else toast('הבקשה נשלחה ל-DJ!', 'ok');
+    else toast('השיר אצל DJ שוהם! 🎶', 'ok');
     results = null; renderResults();
     $('#songQ').value = '';
     await loadSongs();
