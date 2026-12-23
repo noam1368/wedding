@@ -177,15 +177,16 @@
   <section id="v-photos" class="view hidden">
     <div class="wrap stack">
       <div class="card intro">
-        <p>בחרו תמונות מהגלריה, אפשר כמה בבת אחת. הן נשלחות לתיקייה פרטית של נועם ומוריאל, ואף אורח אחר לא רואה אותן.</p>
-        <p class="muted small">התמונות נשלחות באיכות המקורית. השאירו את הדף פתוח עד שכולן נשלחות.</p>
+        <p>בחרו תמונות וסרטונים מהגלריה, אפשר כמה בבת אחת. הם נשלחים לתיקייה פרטית של נועם ומוריאל, ואף אורח אחר לא רואה אותם.</p>
+        <p class="muted small">הכול נשלח באיכות המקורית. השאירו את הדף פתוח עד שהכול נשלח.</p>
+        <p class="muted small" id="videoNote"></p>
       </div>
-      <button type="button" id="pickPhotosBtn" class="btn primary big block"><svg><use href="#i-camera"/></svg> בחירת תמונות</button>
-      <input id="pickPhotos" type="file" accept="image/*" multiple class="sr" tabindex="-1" aria-hidden="true">
+      <button type="button" id="pickPhotosBtn" class="btn primary big block"><svg><use href="#i-camera"/></svg> בחירת תמונות וסרטונים</button>
+      <input id="pickPhotos" type="file" accept="image/*,video/*" multiple class="sr" tabindex="-1" aria-hidden="true">
       <p id="upSummary" class="muted hidden"></p>
       <ul id="upList" class="rows"></ul>
       <div>
-        <h3>התמונות ששלחתי</h3>
+        <h3>מה ששלחתי</h3>
         <p class="muted small">התצוגה נשמרת רק בטלפון הזה.</p>
       </div>
       <div id="myGrid" class="grid"></div>

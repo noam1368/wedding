@@ -2,7 +2,7 @@ import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
   ringHtml, setRing, sleep,
 } from './core.js';
-import { initBook, enterBook } from './book.js';
+import { initBook, enterBook, videoInfo } from './book.js';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לזוג', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
@@ -109,16 +109,40 @@ const PARALLEL = 2;
 let seq = 0;
 
 $('#pickPhotosBtn').addEventListener('click', () => {
-  if (!needGuest(() => toast('עכשיו אפשר לבחור תמונות'))) return;
+  if (!needGuest(() => toast('עכשיו אפשר לבחור תמונות וסרטונים'))) return;
   $('#pickPhotos').click();
 });
-$('#pickPhotos').addEventListener('change', e => {
+const isVideo = f => /^video\//.test(f.type || '') || /\.(mov|mp4|m4v|3gp|webm|mkv)$/i.test(f.name || '');
+const videoFree = () => Date.now() >= Date.parse((CONFIG.VIDEO || {}).freeFrom || '2100-01-01');
+// how long and how big a video may be: short during the evening, free from the day after
+function videoLimitText() {
+  const V = CONFIG.VIDEO;
+  return videoFree() ? 'סרטונים עד ' + V.mbAfter + 'MB, בכל אורך.' : 'סרטונים עד דקה. סרטונים ארוכים? אפשר להעלות גם מחר, מהבית.';
+}
+$('#pickPhotos').addEventListener('change', async e => {
   const files = [...e.target.files];
   e.target.value = '';
-  files.forEach(file => queue.push({ file, id: 'q' + (++seq), state: 'wait', p: 0 }));
+  const V = CONFIG.VIDEO;
+  for (const file of files) {
+    const it = { file, id: 'q' + (++seq), state: 'wait', p: 0, video: isVideo(file) };
+    if (it.video) {
+      const mbMax = videoFree() ? V.mbAfter : V.mb;
+      if (file.size > mbMax * 1048576) { toast('הסרטון גדול מדי (' + Math.round(file.size / 1048576) + 'MB). אפשר עד ' + mbMax + 'MB' + (videoFree() ? '' : '. מחר אפשר עד ' + V.mbAfter + 'MB'), 'err'); continue; }
+      const info = await videoInfo(file);
+      if (!videoFree() && info.duration > V.sec + 1) {
+        toast('הסרטון ארוך מדי (' + Math.round(info.duration) + ' שניות). הערב אפשר עד דקה, ומחר אפשר להעלות אותו מהבית בכל אורך', 'err');
+        URL.revokeObjectURL(info.url);
+        continue;
+      }
+      it.thumb = info.poster ? { url: info.poster } : null;
+      URL.revokeObjectURL(info.url);
+    }
+    queue.push(it);
+  }
   renderQueue();
   pump();
 });
+$('#videoNote').textContent = videoLimitText();
 
 function pump() {
   while (active < PARALLEL) {
@@ -137,7 +161,7 @@ async function run(it) {
     if (it.thumb === undefined) { it.thumb = await thumbOf(it.file, 260, 0.7); renderItem(it); }
     await upload(it.file, 'couple', { onProgress: p => { it.p = p; renderProgress(it); } });
     it.state = 'done';
-    addMine(it.thumb && it.thumb.url);
+    addMine(it.thumb && it.thumb.url, it.video);
   } catch (err) {
     it.state = 'err';
     it.err = err.message || 'לא נשלחה';
@@ -147,15 +171,16 @@ async function run(it) {
   renderSummary();
 }
 
-const STATE_TEXT = { wait: 'ממתינה', up: 'נשלחת…', done: 'נשלחה ✓', err: 'לא נשלחה' };
+const STATE_TEXT = { wait: 'בתור', up: 'בשליחה…', done: 'הגיע ✓', err: 'לא נשלח' };
 
 function itemHtml(it) {
-  const img = it.thumb ? '<img class="thumb" alt="" src="' + it.thumb.url + '">' : '<span class="thumb"><svg><use href="#i-photo"/></svg></span>';
+  const img = (it.thumb ? '<img class="thumb" alt="" src="' + it.thumb.url + '">' : '<span class="thumb"><svg><use href="#i-photo"/></svg></span>');
+  const vid = it.video ? '<span class="vbadge" aria-label="סרטון">▶</span>' : '';
   const extra = it.state === 'err'
     ? '<span class="small muted">' + esc(it.err) + '</span><button type="button" class="btn small" data-retry="' + it.id + '">לנסות שוב</button>'
     : '';
   const ring = it.state === 'wait' ? '' : ringHtml(it.p, it.state === 'done' ? 'done' : it.state === 'err' ? 'err' : 'up');
-  return '<li class="item ' + it.state + '" id="' + it.id + '">' + img + '<div class="mid"><span class="name">' + esc(it.file.name || 'תמונה') +
+  return '<li class="item ' + it.state + '" id="' + it.id + '"><span class="thumbwrap">' + img + vid + '</span><div class="mid"><span class="name">' + esc(it.file.name || (it.video ? 'סרטון' : 'תמונה')) +
     '</span><span class="state">' + STATE_TEXT[it.state] + '</span>' + extra + '</div>' + ring + '</li>';
 }
 function renderQueue() { $('#upList').innerHTML = queue.slice().reverse().map(itemHtml).join(''); }
@@ -171,7 +196,7 @@ function renderSummary() {
   const left = queue.filter(x => x.state === 'wait' || x.state === 'up').length;
   const el = $('#upSummary');
   el.classList.toggle('hidden', !queue.length);
-  el.textContent = left ? 'נשלחו ' + done + ' מתוך ' + queue.length + '. השאירו את הדף פתוח.' : 'נשלחו ' + done + ' תמונות. תודה!';
+  el.textContent = left ? 'נשלחו ' + done + ' מתוך ' + queue.length + '. השאירו את הדף פתוח עד הסוף.' : (done === 1 ? 'נשלח קובץ אחד' : 'נשלחו ' + done + ' קבצים') + '. תודה!';
 }
 $('#upList').addEventListener('click', e => {
   const id = e.target.getAttribute('data-retry');
@@ -184,9 +209,9 @@ addEventListener('beforeunload', e => {
   if (queue.some(x => x.state === 'wait' || x.state === 'up')) { e.preventDefault(); e.returnValue = ''; }
 });
 
-function addMine(url) {
+function addMine(url, video) {
   const list = store.get('mine', []);
-  list.unshift({ t: url || '', at: Date.now() });
+  list.unshift({ t: url || '', v: video ? 1 : 0, at: Date.now() });
   let keep = list.slice(0, 120);
   while (keep.length && !store.set('mine', keep)) keep = keep.slice(0, Math.floor(keep.length * 0.8));
   if (document.body.dataset.view === 'photos') renderMine();
@@ -194,8 +219,8 @@ function addMine(url) {
 function renderMine() {
   const list = store.get('mine', []);
   $('#myGrid').innerHTML = list.length
-    ? list.map(x => (x.t ? '<img alt="" loading="lazy" src="' + x.t + '">' : '<span class="ph">תמונה</span>')).join('')
-    : '<p class="empty" style="grid-column:1/-1">עוד לא שלחת תמונות.</p>';
+    ? list.map(x => '<span class="mineitem">' + (x.t ? '<img alt="" loading="lazy" src="' + x.t + '">' : '<span class="ph">' + (x.v ? 'סרטון' : 'תמונה') + '</span>') + (x.v ? '<span class="vbadge" aria-label="סרטון">▶</span>' : '') + '</span>').join('')
+    : '<p class="empty" style="grid-column:1/-1">עוד לא שלחת תמונות או סרטונים.</p>';
 }
 
 // ---- magnet ---------------------------------------------------------------------

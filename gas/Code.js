@@ -9,7 +9,7 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-23.1';
+const VERSION = '2026-12-23.2';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
@@ -22,6 +22,9 @@ const CFG = {
   LONG_WITH_MEDIA: 90,         // כל שיר של אורח שהגיע ל-5 לבבות (כמו שמוצג, כולל הלב שלו) נותן לו עוד בקשה
   MAX_FILE_MB: 40,
   MAX_VIDEO_MB: 150,      // סרטון לספר הברכות (עד 30 שניות, נבדק בטלפון)
+  COUPLE_VIDEO_MB: 200,   // סרטון ב"תמונות לזוג" בערב החתונה (הדף מגביל לדקה)
+  COUPLE_VIDEO_MB_AFTER: 300, // ומהבוקר שאחרי, בלי הגבלת אורך
+  VIDEO_FREE_FROM: '2026-12-28T04:00:00Z', // 06:00 בישראל
   MAX_BLESSINGS: 3,       // ברכות מאותו טלפון (משפחה עם טלפון אחד)
   MAX_BLESSING_CHARS: 1000,
   BOOK_SLOTS: 2000,       // מקומות בספר. בכל עמוד 2
@@ -498,9 +501,10 @@ function startUpload(p) {
   let mime = String(p.mime || '').toLowerCase();
   const ext = fileExt(p.name, mime);
   if (!mime || mime === 'application/octet-stream') mime = MIME_BY_EXT[ext] || '';
-  const video = kind === 'blessing' && /^video\/[a-z0-9.+-]+$/.test(mime);
-  if (!video && !/^image\/[a-z0-9.+-]+$/.test(mime)) fail('bad_type', kind === 'blessing' ? 'אפשר לצרף תמונה או סרטון' : 'אפשר לשלוח רק תמונות');
-  const maxMb = video ? CFG.MAX_VIDEO_MB : CFG.MAX_FILE_MB;
+  const video = (kind === 'blessing' || kind === 'couple') && /^video\/[a-z0-9.+-]+$/.test(mime);
+  if (!video && !/^image\/[a-z0-9.+-]+$/.test(mime)) fail('bad_type', kind === 'blessing' || kind === 'couple' ? 'אפשר לשלוח תמונה או סרטון' : 'אפשר לשלוח רק תמונות');
+  const coupleVideoMb = Date.now() >= Date.parse(CFG.VIDEO_FREE_FROM) ? CFG.COUPLE_VIDEO_MB_AFTER : CFG.COUPLE_VIDEO_MB;
+  const maxMb = !video ? CFG.MAX_FILE_MB : kind === 'couple' ? coupleVideoMb : CFG.MAX_VIDEO_MB;
   if (size > maxMb * 1048576) fail('bad_size', 'הקובץ גדול מדי (עד ' + maxMb + 'MB)');
 
   if (kind === 'magnet') {

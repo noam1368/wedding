@@ -278,7 +278,7 @@ function closeCompose() {
   $('#bless').classList.add('hidden');
 }
 
-function videoInfo(file) {
+export function videoInfo(file) {
   return new Promise(resolve => {
     const url = URL.createObjectURL(file);
     const v = document.createElement('video');

@@ -175,6 +175,15 @@ test('upload direct: session, file in the right folder, idempotent finish', () =
   w.err({ action: 'startUpload', ...G, kind: 'couple', name: 'a.jpg', size: 999999999, mime: 'image/jpeg' }, 'bad_size');
   const heic = w.ok({ action: 'startUpload', ...G, kind: 'couple', name: 'IMG_9.HEIC', size: 10, mime: '' });
   assert.ok(heic.fileName.endsWith('.heic'));
+  // videos for the couple: up to 200MB on the evening, a magnet must stay a photo
+  const mov = w.ok({ action: 'startUpload', ...G, kind: 'couple', name: 'IMG_5.MOV', size: 150 * 1048576, mime: 'video/quicktime' });
+  assert.ok(mov.fileName.endsWith('.mov'));
+  w.err({ action: 'startUpload', ...G, kind: 'couple', name: 'IMG_6.MOV', size: 250 * 1048576, mime: 'video/quicktime' }, 'bad_size');
+  w.err({ action: 'startUpload', ...G, kind: 'magnet', name: 'IMG_7.MOV', size: 10, mime: 'video/quicktime' }, 'bad_type');
+  // from the morning after: up to 300MB
+  vm.runInContext("CFG.VIDEO_FREE_FROM = '2000-01-01T00:00:00Z'", w.ctx);
+  w.ok({ action: 'startUpload', ...G, kind: 'couple', name: 'IMG_6.MOV', size: 250 * 1048576, mime: 'video/quicktime' });
+  w.err({ action: 'startUpload', ...G, kind: 'couple', name: 'IMG_8.MOV', size: 350 * 1048576, mime: 'video/quicktime' }, 'bad_size');
 });
 
 test('upload: browser could not read the answer, finish finds the file by name', () => {
@@ -359,7 +368,7 @@ test('blessing book: places, conflicts, media sharing, limits, hide and delete',
   assert.ok(v.fileName.endsWith('.mov'), v.fileName);
   const vf = w.ctx.GasMock.completeSession(v.sessionUrl);
   w.ok({ action: 'finishUpload', ...B, uploadId: v.uploadId, fileId: vf.id });
-  w.err({ action: 'startUpload', ...B, kind: 'couple', name: 'a.mov', size: 10, mime: 'video/quicktime' }, 'bad_type');
+  w.err({ action: 'startUpload', ...B, kind: 'magnet', name: 'a.mov', size: 10, mime: 'video/quicktime' }, 'bad_type'); // a magnet is always a photo
   w.err({ action: 'startUpload', ...B, kind: 'blessing', name: 'a.mov', size: 151 * 1048576, mime: 'video/quicktime' }, 'bad_size');
   w.err({ action: 'startUpload', ...B, kind: 'blessing', name: 'a.jpg', size: 41 * 1048576, mime: 'image/jpeg' }, 'bad_size');
   // 3 per phone (B already has 2)
