@@ -1,4 +1,4 @@
-import { $, esc, api, toast, every, time, keyFromHash, demoBar, normText, setupInfo } from './core.js?v=350780da';
+import { $, esc, api, toast, every, time, keyFromHash, demoBar, normText, setupInfo } from './core.js?v=776d0bcd';
 
 const key = keyFromHash();
 setupInfo('infoSeenDj');
@@ -7,7 +7,7 @@ let songs = [];
 let open = true;
 // the tab marked in the page is the starting tab, so the page and the script can never disagree
 let filter = (document.querySelector('[data-f][aria-pressed=true]') || {}).dataset?.f || 'all';
-let sortBy = (() => { try { return localStorage.getItem('djSort') || 'status'; } catch { return 'status'; } })();
+let sortBy = (() => { try { const v = localStorage.getItem('djSort'); return v === 'time' ? 'time' : 'status'; } catch { return 'status'; } })();
 const seen = new Set();
 let first = true;
 const opened = new Set();     // rows showing their full details
@@ -39,17 +39,16 @@ function sorted() {
   let list = songs.filter(s => filter === 'all' || s.s === filter);
   if (q) list = list.filter(s => normText(s.t + ' ' + s.a + ' ' + s.by + ' ' + s.voters.join(' ')).includes(q));
   const rank = { pending: 0, approved: 1, played: 2, rejected: 3 };
-  const hearts = (a, b) => b.voters.length - a.voters.length;
+  const oldest = (a, b) => (a.at < b.at ? -1 : 1);
   const newest = (a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0);
   return list.sort((a, b) => {
     if (filter === 'all') {
       if (sortBy === 'time') return newest(a, b);
-      if (sortBy === 'hearts') return hearts(a, b) || newest(a, b);
       if (rank[a.s] !== rank[b.s]) return rank[a.s] - rank[b.s]; // status: not marked yet, approved, rejected
-      return hearts(a, b) || (a.at < b.at ? -1 : 1);
+      return oldest(a, b);
     }
     if (a.s !== 'pending') return (a.d < b.d ? 1 : -1);
-    return hearts(a, b) || (a.at < b.at ? -1 : 1);
+    return oldest(a, b);
   });
 }
 function paintSort() {
@@ -79,7 +78,7 @@ function more(s) {
     '<div class="mact">' + acts + '</div></div></div>';
 }
 
-// One line per request: picture, song · singer, who asked and when, hearts.
+// One line per request: picture, song · singer, who asked and when, and an arrow that opens the details.
 // Dragged right it is approved, dragged left it is rejected.
 function row(s) {
   const isNew = !first && !seen.has(s.id);
@@ -94,8 +93,7 @@ function row(s) {
     '<span class="who"><span class="lbl">ביקש/ה: </span>' + esc(s.by) + ' · ' + time(s.at) + '</span></span></div>' +
     (isNew ? '<span class="new">חדש</span>' : '') +
     (filter === 'all' && s.s !== 'pending' ? '<span class="st">' + ST_WORD[s.s] + '</span>' : '') +
-    '<button type="button" class="heart on" data-more="' + id + '" aria-expanded="' + open + '" aria-label="' + s.voters.length + ' לבבות. הפרטים המלאים של השיר">' +
-    HEART + '<span class="n">' + s.voters.length + '</span></button>' +
+    '<button type="button" class="heart info" data-more="' + id + '" aria-expanded="' + open + '" aria-label="הפרטים של השיר"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
     (open ? more(s) : '') + '</div></div>';
 }
 

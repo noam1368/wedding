@@ -9,15 +9,14 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-23.7';
+const VERSION = '2026-12-24.1';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
   ALLOWED_ORIGINS: ['https://noam1368.github.io'],
   MAX_WAITING_MAGNETS: 3, // מגנטים של אורח אחד שמחכים בתור בבת אחת
   MAX_TOTAL_MAGNETS: 0,   // מגנטים לאורח לכל הערב. 0 = בלי הגבלה
-  MAX_SONGS: 1,           // כמה שירים אורח יכול לבקש בסך הכול (שיר שנדחה או שהוסר לא נספר). כל שיר שלו שמגיע ל-HEART_BONUS לבבות נותן עוד אחד
-  HEART_BONUS: 5,
+  MAX_OPEN_SONGS: 3,      // כמה שירים של אורח יכולים לחכות ל-DJ בבת אחת
   LONG_BLESSING: 260,     // ברכה ארוכה מזה (או עם תמונה/סרטון ויותר מ-90 תווים) מקבלת עמוד שלם: שני המקומות של העמוד
   LONG_WITH_MEDIA: 90,         // כל שיר של אורח שהגיע ל-5 לבבות (כמו שמוצג, כולל הלב שלו) נותן לו עוד בקשה
   MAX_FILE_MB: 40,
@@ -58,7 +57,9 @@ const TABLES = {
   photos: {
     sheet: 'תמונות', rows: 6000,
     cols: [['id', 'מזהה'], ['guestId', 'אורח (מזהה)'], ['guestName', 'אורח'], ['kind', 'סוג'], ['fileId', 'קובץ (מזהה)'],
-      ['fileName', 'שם הקובץ'], ['size', 'גודל'], ['mime', 'פורמט'], ['mode', 'דרך'], ['createdAt', 'זמן']],
+      ['fileName', 'שם הקובץ'], ['size', 'גודל'], ['mime', 'פורמט'], ['mode', 'דרך'], ['createdAt', 'זמן'],
+      ['shared', 'בגלריה'], ['status', 'מצב']],
+    status: ['visible', 'hidden'], // hidden = נועם ומוריאל הסתירו את התמונה מהגלריה
   },
   blessings: {
     sheet: 'ברכות', rows: 2000, status: ['visible', 'hidden', 'deleted'],
@@ -107,7 +108,7 @@ function respond(obj) {
 }
 
 const ACTIONS = {
-  ping, register, songs: songsList, addSong, vote, unsong,
+  ping, register, songs: songsList, addSong, vote, unsong, gallery,
   startUpload, uploadChunk, finishUpload, myStatus,
   djList, djSet, djOpen, phList, phSet, phOpen, phFile, stats,
   book: bookList, bless, unbless,
@@ -354,18 +355,11 @@ function songsList() {
   const by = votesBySong();
   const out = {
     open: prop('SONGS_OPEN') !== '0',
-    max: CFG.MAX_SONGS, bonusAt: CFG.HEART_BONUS,
-    songs: rows('songs').map(s => ({ id: s.id, t: s.title, a: s.artist, art: s.art, i: s.itunesId, s: s.status || 'pending', at: s.createdAt, g: s.guestId, n: s.guestName, vs: by[s.id] || [] })),
+    max: CFG.MAX_OPEN_SONGS,
+    songs: rows('songs').map(s => ({ id: s.id, t: s.title, a: s.artist, art: s.art, i: s.itunesId, s: s.status || 'pending', at: s.createdAt, d: s.decidedAt, g: s.guestId, n: s.guestName, vs: by[s.id] || [] })),
   };
   cachePut('songs', out, CFG.LIST_CACHE_SEC);
   return out;
-}
-
-// עוד בקשה לכל שיר של האורח (שלא נדחה) שהגיע ל-HEART_BONUS לבבות
-function heartBonus(guestId, songs) {
-  const n = {};
-  rows('votes').forEach(v => { n[v.songId] = (n[v.songId] || 0) + 1; });
-  return songs.filter(x => x.guestId === guestId && (x.status || 'pending') !== 'rejected' && (n[x.id] || 0) >= CFG.HEART_BONUS).length;
 }
 
 function addSong(p) {
@@ -375,7 +369,7 @@ function addSong(p) {
   const itunesId = String(p.itunesId || '').replace(/\D/g, '').slice(0, 20);
   const art = /^https:\/\/[a-z0-9.-]+\.mzstatic\.com\/[^\s"'<>]+$/i.test(String(p.art || '')) ? String(p.art).slice(0, 300) : '';
   if (!title) fail('bad_song', 'נא לכתוב שם של שיר');
-  if (prop('SONGS_OPEN') === '0') fail('songs_closed', 'ה-DJ סגר את הבקשות לעכשיו');
+  if (prop('SONGS_OPEN') === '0') fail('songs_closed', 'DJ שוהם סגרה את הבקשות לעכשיו');
   return locked(() => {
     const songs = rows('songs');
     // אותו שיר: אותו מזהה iTunes, או אותו שם שיר כשהזמר זהה או חסר באחד מהם
@@ -387,10 +381,9 @@ function addSong(p) {
     const existed = !!s;
     if (s && s.status === 'played') fail('already_played', 'נו באמת... כבר היה את זה, איפה הייתם? יאללה, תנו שיר אחר 😉');
     if (!s) {
-      const asked = songs.filter(x => x.guestId === g.id && (x.status || 'pending') !== 'rejected').length;
-      const limit = CFG.MAX_SONGS + heartBonus(g.id, songs);
-      if (asked >= limit) {
-        fail('too_many_songs', 'כבר ביקשת שיר 🎶 בינתיים אפשר לתת לבבות לשירים של אחרים.');
+      const open = songs.filter(x => x.guestId === g.id && (x.status || 'pending') === 'pending').length;
+      if (open >= CFG.MAX_OPEN_SONGS) {
+        fail('too_many_songs', 'יש לכם כבר ' + CFG.MAX_OPEN_SONGS + ' שירים אצל DJ שוהם, תנו לה לנגן אותם קודם 😄');
       }
       s = { id: rid('s', 7), title, artist, itunesId, art, guestId: g.id, guestName: g.name, createdAt: nowIso(), status: 'pending', decidedAt: '' };
       addRow('songs', s);
@@ -427,8 +420,8 @@ function unsong(p) {
   return locked(() => {
     const song = rows('songs').find(s => s.id === p.songId);
     if (!song) return { removed: true, existed: false }; // כבר הוסר (לחיצה כפולה)
-    if (song.guestId !== g.id) fail('not_yours', 'אפשר להסיר רק שיר שביקשת');
-    if ((song.status || 'pending') !== 'pending') fail('decided', 'ה-DJ כבר החליט על השיר הזה, אז אי אפשר להסיר אותו');
+    if (song.guestId !== g.id) fail('not_yours', 'אפשר להסיר רק שיר שביקשתם');
+    if ((song.status || 'pending') !== 'pending') fail('decided', 'DJ שוהם כבר החליטה על השיר הזה, אז הוא נשאר 😉');
     const vs = tableSheet('votes');
     rows('votes').filter(v => v.songId === song.id).map(v => v._row).sort((a, b) => b - a).forEach(r => vs.deleteRow(r));
     tableSheet('songs').deleteRow(song._row);
@@ -583,6 +576,7 @@ function finishUpload(p) {
   if (!kind || (rec && kind !== rec.kind)) fail('not_found', 'התמונה לא הגיעה. נסו שוב');
 
   const out = locked(() => {
+    statusRules();
     if (kind === 'magnet') {
       const ex = rows('magnets').find(m => m.fileId === file.id);
       if (ex) return { id: ex.id };
@@ -597,13 +591,18 @@ function finishUpload(p) {
     }
     const ex = rows('photos').find(x => x.fileId === file.id);
     if (ex) return { id: ex.id };
+    const share = kind === 'couple' && (p.share === true || p.share === 'true');
     const ph = {
       id: rid('p', 8), guestId: g.id, guestName: g.name, kind, fileId: file.id, fileName: file.name,
       size: file.size || '', mime: file.mimeType || '', mode: clean(p.mode, 10), createdAt: nowIso(),
+      shared: share ? 'yes' : '', status: 'visible',
     };
     addRow('photos', ph);
-    return { id: ph.id };
+    if (share) cacheDel('gallery');
+    return { id: ph.id, share };
   });
+  // a photo for the gallery: everyone with the link may see it (like the photos of the blessing book)
+  if (out.share) { try { shareAnyone(file.id); } catch (e) { out.shareFailed = true; } }
   out.fileId = file.id;
   out.kind = kind;
   out.size = Number(file.size) || 0;
@@ -673,17 +672,11 @@ function djSet(p) {
 
 // The status column only accepts the values in TABLES. A sheet made before "played" existed still has the old
 // list and refuses the new value, so the list is brought up to date once (RULES_V marks that it was done).
-const RULES_V = '2';
+const RULES_V = '3';
 function statusRules() {
   if (prop('RULES_V') === RULES_V) return;
-  Object.keys(TABLES).forEach(t => {
-    const def = TABLES[t];
-    if (!def.status) return;
-    const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(def.sheet);
-    if (!sh) return;
-    const col = keysOf(t).indexOf('status') + 1;
-    sh.getRange(2, col, sh.getMaxRows() - 1, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(def.status, true).setAllowInvalid(false).build());
-  });
+  const book = SpreadsheetApp.getActiveSpreadsheet();
+  Object.keys(TABLES).forEach(t => { if (book.getSheetByName(TABLES[t].sheet)) setupTable(book, t); }); // new columns and allowed values
   setProp('RULES_V', RULES_V);
 }
 
@@ -838,6 +831,18 @@ function bookList() {
     })),
   };
   cachePutBig('book', out, CFG.BOOK_CACHE_SEC);
+  return out;
+}
+
+// הגלריה של כולם: תמונות וסרטונים מ"תמונות לזוג" שהאורח בחר לשתף, בלי מה שנועם ומוריאל הסתירו
+function gallery() {
+  const hit = cacheGet('gallery');
+  if (hit) return hit;
+  const items = rows('photos').filter(x => x.kind === 'couple' && x.shared === 'yes' && (x.status || 'visible') === 'visible')
+    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+    .map(x => ({ id: x.id, f: x.fileId, v: /^video\//.test(x.mime) ? 1 : 0, at: x.createdAt }));
+  const out = { items };
+  cachePut('gallery', out, 15);
   return out;
 }
 

@@ -1,5 +1,5 @@
 // Shared code for all the pages: talking to the script, demo mode, uploads, small UI helpers.
-import { CONFIG } from './config.js?v=350780da';
+import { CONFIG } from './config.js?v=776d0bcd';
 
 export { CONFIG };
 export const DEMO = !CONFIG.API || new URLSearchParams(location.search).has('demo');
@@ -41,7 +41,7 @@ export const creds = () => { const g = guest(); return g ? { guestId: g.guestId,
 // ---- demo mode: the real server code runs in this browser -------------------
 
 let demoReady = null;
-const DEMO_SEED = 3; // raise when the sample content changes
+const DEMO_SEED = 4; // raise when the sample content changes
 function loadScript(src) {
   return new Promise((res, rej) => {
     const s = document.createElement('script');
@@ -61,8 +61,8 @@ function demoPost(p) { return JSON.parse(doPost({ postData: { contents: JSON.str
 export function demo() {
   if (!demoReady) {
     demoReady = (async () => {
-      await loadScript(ROOT + 'gas/mock.js?v=350780da');
-      await loadScript(ROOT + 'gas/Code.js?v=350780da');
+      await loadScript(ROOT + 'gas/mock.js?v=776d0bcd');
+      await loadScript(ROOT + 'gas/Code.js?v=776d0bcd');
       let saved = null;
       try { saved = JSON.parse(localStorage.getItem('w_demo_world') || 'null'); } catch { /* */ }
       // new sample content (like the blessing book): start the demo over, once
@@ -112,6 +112,16 @@ async function seedDemo() {
   [[1, 0], [2, 0], [3, 0], [0, 3], [2, 3], [0, 1]].forEach(([i, s]) => demoPost({ action: 'vote', ...as(i), songId: ids[s], on: true }));
   demoPost({ action: 'djSet', key: 'demo', songId: ids[0], status: 'approved' });
   demoPost({ action: 'djSet', key: 'demo', songId: ids[4], status: 'rejected' });
+  demoPost({ action: 'djSet', key: 'demo', songId: ids[2], status: 'played' });
+  // a few shared photos in the gallery (their pictures come from this browser, as there is no Drive in the demo)
+  const galDemo = {};
+  [[0, '♥', 10], [2, '☺', 200], [3, '★', 120], [1, '♪', 300]].forEach(([i, l, h]) => {
+    const st = demoPost({ action: 'startUpload', ...as(i), kind: 'couple', name: 'demo.jpg', size: 900000, mime: 'image/jpeg' });
+    const f = GasMock.completeSession(st.sessionUrl);
+    demoPost({ action: 'finishUpload', ...as(i), uploadId: st.uploadId, fileId: f.id, share: true });
+    galDemo[f.id] = demoThumb(l, h);
+  });
+  store.set('galDemo', galDemo);
   [[0, 'מ', 150], [2, 'ש', 20], [0, 'מ', 200]].forEach(([i, l, h]) => {
     const st = demoPost({ action: 'startUpload', ...as(i), kind: 'magnet', name: 'demo.jpg', size: 2400000, mime: 'image/jpeg' });
     const f = GasMock.completeSession(st.sessionUrl);
@@ -318,7 +328,7 @@ export async function upload(file, kind, opts = {}) {
   }
 }
 
-async function uploadSteps(file, kind, { onProgress, thumb } = {}, at) {
+async function uploadSteps(file, kind, { onProgress, thumb, share } = {}, at) {
   const t0 = performance.now();
   file = await readNow(file);
   at('start');
@@ -342,7 +352,7 @@ async function uploadSteps(file, kind, { onProgress, thumb } = {}, at) {
     } catch (e) {
       // The bytes may have arrived even if the browser could not read Drive's answer.
       try {
-        const fin = await api('finishUpload', { ...creds(), uploadId: start.uploadId, mode: 'direct', thumb });
+        const fin = await api('finishUpload', { ...creds(), uploadId: start.uploadId, mode: 'direct', thumb, share: !!share });
         return { ...fin, mode: 'direct', ms: performance.now() - t0 };
       } catch (e2) {
         if (e2.code !== 'not_found') throw e2;
@@ -357,7 +367,7 @@ async function uploadSteps(file, kind, { onProgress, thumb } = {}, at) {
     }
   }
   at('finish');
-  const fin = await api('finishUpload', { ...creds(), uploadId: start.uploadId, fileId, mode, thumb }, { retries: 2 });
+  const fin = await api('finishUpload', { ...creds(), uploadId: start.uploadId, fileId, mode, thumb, share: !!share }, { retries: 2 });
   return { ...fin, mode, ms: performance.now() - t0 };
 }
 

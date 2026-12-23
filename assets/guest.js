@@ -1,8 +1,8 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
   ringHtml, setRing, sleep,
-} from './core.js?v=350780da';
-import { initBook, enterBook, videoInfo } from './book.js?v=350780da';
+} from './core.js?v=776d0bcd';
+import { initBook, enterBook, videoInfo } from './book.js?v=776d0bcd';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לזוג', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
@@ -23,7 +23,7 @@ function show() {
   if (stopPoll) { stopPoll(); stopPoll = null; }
   if (view === 'songs') { lastTouch = Date.now(); stopPoll = every(SONG_POLL_MS, songTick); }
   if (view === 'magnet') { stopPoll = every(20000, loadMagnets); store.set('readyAck', Date.now()); $('#magBadge').classList.add('hidden'); }
-  if (view === 'photos') renderMine();
+  if (view === 'photos') { renderMine(); stopPoll = every(30000, loadGallery); }
   if (view === 'book') stopPoll = enterBook();
   if (view === 'home') { renderWho(); stopPoll = every(45000, homeStatus); }
   // keep the navigation bar where it is: if the header was scrolled away, the new tool starts right under the bar
@@ -91,7 +91,7 @@ $('#regForm').addEventListener('submit', async e => {
     const r = await api('register', { name, phone });
     store.set('guest', { guestId: r.guestId, token: r.token, name: r.name });
     closeReg();
-    toast('שלום ' + r.name + '!', 'ok');
+    toast('איזה כיף שאתם פה, ' + r.name + '! 🥂', 'ok');
     renderWho();
     if (regThen) { const f = regThen; regThen = null; f(); }
   } catch (err) {
@@ -103,7 +103,7 @@ $('#regForm').addEventListener('submit', async e => {
 
 function handleErr(err) {
   if (err.code === 'auth') { toast('צריך להירשם שוב', 'err'); openReg(); return; }
-  toast(err.message || 'משהו השתבש, נסו שוב', 'err');
+  toast(err.message || 'אופס, משהו השתבש. נסו שוב?', 'err');
 }
 
 // ---- photos for the couple ------------------------------------------------------
@@ -124,12 +124,28 @@ function videoLimitText() {
   const V = CONFIG.VIDEO;
   return videoFree() ? 'סרטונים עד ' + V.mbAfter + 'MB, בכל אורך.' : 'סרטונים עד דקה. סרטונים ארוכים? משתיים בלילה אפשר להעלות אותם בכל אורך, גם בדרך הביתה.';
 }
+// before sending: share with everyone in the gallery, or only with Noam and Moriel (asked every time)
+function askShare() {
+  return new Promise(resolve => {
+    const box = $('#shareAsk');
+    const done = v => { box.classList.add('hidden'); box.removeEventListener('click', outside); resolve(v); };
+    const outside = e => { if (e.target === box) done(null); };
+    $('#shareYes').onclick = () => done(true);
+    $('#shareNo').onclick = () => done(false);
+    box.addEventListener('click', outside);
+    box.classList.remove('hidden');
+    $('#shareYes').focus();
+  });
+}
 $('#pickPhotos').addEventListener('change', async e => {
   const files = [...e.target.files];
   e.target.value = '';
+  if (!files.length) return;
+  const share = await askShare();
+  if (share === null) return; // closed without choosing: nothing is sent
   const V = CONFIG.VIDEO;
   for (const file of files) {
-    const it = { file, id: 'q' + (++seq), state: 'wait', p: 0, video: isVideo(file) };
+    const it = { file, id: 'q' + (++seq), state: 'wait', p: 0, video: isVideo(file), share };
     if (it.video) {
       const mbMax = videoFree() ? V.mbAfter : V.mb;
       if (file.size > mbMax * 1048576) { toast('הסרטון גדול מדי (' + Math.round(file.size / 1048576) + 'MB). אפשר עד ' + mbMax + 'MB' + (videoFree() ? '' : '. משתיים בלילה אפשר עד ' + V.mbAfter + 'MB'), 'err'); continue; }
@@ -164,7 +180,8 @@ async function run(it) {
   renderItem(it);
   try {
     if (it.thumb === undefined) { it.thumb = await thumbOf(it.file, 260, 0.7); renderItem(it); }
-    await upload(it.file, 'couple', { onProgress: p => { it.p = p; renderProgress(it); } });
+    await upload(it.file, 'couple', { share: it.share, onProgress: p => { it.p = p; renderProgress(it); } });
+    if (it.share) setTimeout(loadGallery, 1500);
     it.state = 'done';
     addMine(it.thumb && it.thumb.url, it.video);
   } catch (err) {
@@ -325,6 +342,54 @@ async function homeStatus() {
   store.set('magActive', r.magnets.some(m => m.s === 'waiting'));
 }
 
+// ---- the gallery of everyone: photos and videos guests chose to share ----------------
+let gal = [];
+let galAt = -1;
+const galImg = (id, w) => (store.get('galDemo', {})[id]) || 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + w;
+async function loadGallery() {
+  try {
+    const r = await api('gallery', {}, { retries: 1 });
+    const same = r.items.length === gal.length && r.items.every((x, i) => x.id === gal[i].id);
+    gal = r.items;
+    if (!same || !$('#galGrid button')) renderGallery();
+  } catch { if (!gal.length) $('#galGrid').innerHTML = '<p class="empty">לא הצלחנו לטעון את הגלריה. ננסה שוב עוד רגע.</p>'; }
+}
+function renderGallery() {
+  $('#galGrid').innerHTML = gal.length ? gal.map((x, i) => '<button type="button" data-gal="' + i + '" aria-label="' + (x.v ? 'סרטון' : 'תמונה') + ' ' + (i + 1) + '">' +
+    '<img alt="" loading="lazy" src="' + galImg(x.f, 400) + '" onerror="this.outerHTML=\'<span class=ph><svg><use href=#i-camera /></svg></span>\'">' +
+    (x.v ? '<span class="vbadge">▶</span>' : '') + '</button>').join('') : '<p class="empty">עוד אין כאן תמונות. תהיו הראשונים לשתף!</p>';
+}
+function showGal(i) {
+  if (!gal.length) return;
+  galAt = (i + gal.length) % gal.length;
+  const x = gal[galAt];
+  $('#galBody').innerHTML = x.v
+    ? '<iframe src="https://drive.google.com/file/d/' + encodeURIComponent(x.f) + '/preview" allow="autoplay; fullscreen" title="סרטון"></iframe>'
+    : '<img alt="" src="' + galImg(x.f, 1600) + '">';
+  $('#galCount').textContent = (galAt + 1) + ' / ' + gal.length;
+  $('#galView').classList.remove('hidden');
+}
+function closeGal() { $('#galView').classList.add('hidden'); $('#galBody').innerHTML = ''; galAt = -1; }
+$('#galGrid').addEventListener('click', e => { const b = e.target.closest('[data-gal]'); if (b) showGal(Number(b.dataset.gal)); });
+$('#galClose').addEventListener('click', closeGal);
+$('#galNext').addEventListener('click', () => showGal(galAt + 1));
+$('#galPrev').addEventListener('click', () => showGal(galAt - 1));
+$('#galView').addEventListener('click', e => { if (e.target === $('#galView') || e.target === $('#galBody')) closeGal(); });
+document.addEventListener('keydown', e => {
+  if (galAt < 0) return;
+  if (e.key === 'Escape') closeGal();
+  if (e.key === 'ArrowLeft') showGal(galAt + 1);
+  if (e.key === 'ArrowRight') showGal(galAt - 1);
+});
+// swipe in the viewer: to the left for the next one (a Hebrew page turns the other way, but photos follow the arrows)
+let gx = null;
+$('#galView').addEventListener('touchstart', e => { gx = e.touches[0].clientX; }, { passive: true });
+$('#galView').addEventListener('touchend', e => {
+  if (gx === null) return;
+  const dx = e.changedTouches[0].clientX - gx; gx = null;
+  if (Math.abs(dx) > 50) showGal(galAt + (dx < 0 ? 1 : -1));
+}, { passive: true });
+
 // ---- songs ----------------------------------------------------------------------
 
 let songs = [];
@@ -340,26 +405,13 @@ function songTick() {
   return loadSongs();
 }
 let shownIds = null;          // song ids already on screen (null before the first draw)
-const shownHearts = {};       // song id -> heart count on screen
 let songsOpen = true;
-let maxOpen = 1;
-let bonusAt = 5;
-const ORDER = { approved: 0, pending: 0, played: 1, rejected: 2 };
-// how the list is shown: 'songs' by hearts, 'pros' grouped by who asked (most hearts in total first); hiding played and rejected
-let songSort = store.get('songSort', 'songs');
-let hideDone = store.get('hideDone', false);
-function paintSongTools() {
-  document.querySelectorAll('[data-ssort]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ssort === songSort)));
-  $('#hideDone').setAttribute('aria-pressed', String(hideDone));
-}
-document.querySelectorAll('[data-ssort]').forEach(b => b.addEventListener('click', () => { songSort = b.dataset.ssort; store.set('songSort', songSort); paintSongTools(); renderSongs(); }));
-$('#hideDone').addEventListener('click', () => { hideDone = !hideDone; store.set('hideDone', hideDone); paintSongTools(); renderSongs(); });
-paintSongTools();
+let maxOpen = 3;
 
 async function loadSongs() {
   try {
     const r = await api('songs', {}, { retries: 0 });
-    songs = r.songs; songsOpen = r.open; maxOpen = r.max || 1; bonusAt = r.bonusAt || 5;
+    songs = r.songs; songsOpen = r.open; maxOpen = r.max || 3;
   } catch (err) {
     if (!songs.length) $('#songList').innerHTML = '<li class="empty">' + esc(err.message) + '</li>';
     return;
@@ -374,61 +426,40 @@ let openSong = '';      // your own request whose remove button is open
 // The guest who asked for a song already counts in it, so their heart is shown full and cannot be changed.
 function songHtml(s, me) {
   const own = !!me && s.g === me;
-  const on = s.vs.includes(me);
   const art = s.art ? '<img class="thumb" alt="" loading="lazy" src="' + esc(s.art) + '">' : '<span class="thumb"><svg><use href="#i-note"/></svg></span>';
-  const em = s.s === 'approved' ? '<em class="ok">אושר ✓</em>' : s.s === 'played' ? '<em class="pl">נוגן ♪</em>' : s.s === 'rejected' ? '<em class="no">לא הפעם</em>' : own ? '<em class="me">ביקשת</em>' : '';
-  const label = own ? 'השיר שביקשת, הלב שלך כבר נספר' : on ? 'הורדת הלב מהשיר ' + esc(s.t) : 'לב לשיר ' + esc(s.t);
+  const em = s.s === 'approved' ? '<em class="ok">אושר ✓</em>' : s.s === 'played' ? '<em class="pl">נוגן ♪</em>' : s.s === 'rejected' ? '<em class="no">לא הפעם</em>' : '<em class="me">אצל DJ שוהם</em>';
   // your own request: tapping the row opens a remove button on the right (only while the DJ has not decided)
-  const ownAttrs = own ? ' data-own="' + esc(s.id) + '" tabindex="0" role="button" aria-expanded="' + (openSong === s.id) + '" aria-label="' + esc(s.t) + ': השיר שביקשת' + (s.s === 'pending' ? '. לחיצה פותחת הסרה' : '') + '"' : '';
+  const ownAttrs = own ? ' data-own="' + esc(s.id) + '" tabindex="0" role="button" aria-expanded="' + (openSong === s.id) + '" aria-label="' + esc(s.t) + ': השיר שביקשתם' + (s.s === 'pending' ? '. לחיצה פותחת הסרה' : '') + '"' : '';
   const rm = own && s.s === 'pending' ? '<button type="button" class="rmsong" data-unsong="' + esc(s.id) + '" tabindex="' + (openSong === s.id ? 0 : -1) + '">הסרת<br>הבקשה</button>' : '';
   return '<li class="song st-' + s.s + (own ? ' mine' : '') + (own && openSong === s.id ? ' open' : '') + '" data-sid="' + esc(s.id) + '"' + ownAttrs + '>' + rm + art +
-    '<div class="meta"><b dir="auto">' + esc(s.t) + '</b>' + (s.a ? '<i class="dot">·</i><span dir="auto">' + esc(s.a) + '</span>' : '') + em + '</div>' +
-    '<button type="button" class="heart' + (on ? ' on' : '') + '" data-vote="' + esc(s.id) + '" aria-pressed="' + on + '"' +
-    (s.s === 'rejected' || s.s === 'played' || own ? ' disabled' : '') + ' aria-label="' + label + '" title="' + label + '">' + HEART +
-    '<span class="n">' + s.vs.length + '</span></button></li>';
+    '<div class="meta"><b dir="auto">' + esc(s.t) + '</b>' + (s.a ? '<i class="dot">·</i><span dir="auto">' + esc(s.a) + '</span>' : '') + em + '</div></li>';
+}
+
+// "DJ שוהם שמה את 'X' של Y בשביל Z"
+function playedHtml(s) {
+  const song = '<b dir="auto">\'' + esc(s.t) + '\'</b>' + (s.a ? ' של <span dir="auto">' + esc(s.a) + '</span>' : '');
+  const when = s.d ? new Date(s.d).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) : '';
+  return '<li data-sid="' + esc(s.id) + '">🎶 DJ שוהם שמה את ' + song + ' בשביל <b dir="auto">' + esc(s.n || 'אורח') + '</b>' + (when ? '<small>' + when + '</small>' : '') + '</li>';
 }
 
 function renderSongs() {
   const me = meId();
-  const byHearts = (a, b) => ORDER[a.s] - ORDER[b.s] || b.vs.length - a.vs.length || (a.at < b.at ? -1 : 1);
-  const visible = songs.filter(x => !hideDone || (x.s !== 'played' && x.s !== 'rejected'));
-  let list = visible.slice().sort(byHearts);
-  let html = '';
-  if (songSort === 'pros') {
-    // grouped by who asked: the one whose songs got the most hearts in total first, then their songs
-    const groups = new Map();
-    songs.forEach(x => { const k = x.g || '?'; if (!groups.has(k)) groups.set(k, { name: x.n || 'אורח', total: 0, items: [] }); groups.get(k).total += x.vs.length; });
-    list.forEach(x => groups.get(x.g || '?').items.push(x));
-    const order = [...groups.values()].filter(gr => gr.items.length).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'he'));
-    list = order.flatMap(gr => gr.items);
-    html = order.map(gr => '<li class="grouphead"><b dir="auto">' + esc(gr.name) + '</b><span>' + (gr.total === 1 ? 'לב אחד' : gr.total + ' לבבות') + '</span></li>' + gr.items.map(x => songHtml(x, me)).join('')).join('');
-  } else {
-    html = list.map(x => songHtml(x, me)).join('');
-  }
-  $('#songList').innerHTML = list.length ? html : '<li class="empty">' + (songs.length ? 'אין שירים להצגה. אפשר לבטל את ההסתרה למעלה.' : 'עוד אין בקשות. תהיו הראשונים!') + '</li>';
-  // a new request drops in, and a heart count that changed pops
-  list.forEach(x => {
+  // my requests: waiting first, then the rest, newest first
+  const rank = { pending: 0, approved: 1, played: 2, rejected: 3 };
+  const mine = me ? songs.filter(x => x.g === me).sort((a, b) => rank[a.s] - rank[b.s] || (a.at < b.at ? 1 : -1)) : [];
+  $('#songList').innerHTML = mine.length ? mine.map(x => songHtml(x, me)).join('') : '<li class="empty">עוד לא ביקשתם שיר. מה יקפיץ אתכם לרחבה?</li>';
+  mine.forEach(x => {
     const li = $('#songList').querySelector('[data-sid="' + CSS.escape(x.id) + '"]');
-    if (!li) return;
-    if (shownIds && !shownIds.has(x.id)) li.classList.add('arrive');
-    else if (shownIds && shownHearts[x.id] !== undefined && shownHearts[x.id] !== x.vs.length) {
-      const h = li.querySelector('.heart');
-      if (h) h.classList.add(x.vs.length > shownHearts[x.id] ? 'bump' : 'drop');
-    }
-    shownHearts[x.id] = x.vs.length;
+    if (li && shownIds && !shownIds.has(x.id)) li.classList.add('arrive');
   });
-  shownIds = new Set(list.map(x => x.id));
+  shownIds = new Set(mine.map(x => x.id));
+  // what was already played, for everyone, with the name of who asked
+  const played = songs.filter(x => x.s === 'played').sort((a, b) => ((a.d || a.at) < (b.d || b.at) ? 1 : -1));
+  const before = new Set([...document.querySelectorAll('#playedList [data-sid]')].map(li => li.dataset.sid));
+  $('#playedList').innerHTML = played.length ? played.map(playedHtml).join('') : '<li class="empty">עוד שום שיר לא נוגן. הרחבה מחכה לכם!</li>';
+  if (before.size) played.forEach(x => { if (!before.has(x.id)) { const li = $('#playedList').querySelector('[data-sid="' + CSS.escape(x.id) + '"]'); if (li) li.classList.add('arrive'); } });
   $('#songsClosed').classList.toggle('hidden', songsOpen);
-  // the guest is not told how to earn another request; when it happens, a small surprise
   $('#songLeft').textContent = '';
-  if (me) {
-    const bonus = songs.filter(s => s.g === me && s.s !== 'rejected' && s.vs.length >= bonusAt).length;
-    const key = 'bonusSeen_' + me;
-    let seen = 0;
-    try { seen = Number(localStorage.getItem(key) || 0); } catch {}
-    if (bonus > seen) toast('השיר שלך אהוב במיוחד! קיבלת עוד בקשת שיר 🎉', 'ok');
-    try { localStorage.setItem(key, String(bonus)); } catch {}
-  }
 }
 
 async function toggleVote(id) {
@@ -456,7 +487,7 @@ document.addEventListener('click', e => {
   if (own) {
     const id = own.getAttribute('data-own');
     const sg = songs.find(x => x.id === id);
-    if (sg && sg.s !== 'pending') { toast(sg.s === 'approved' ? 'ה-DJ כבר אישר את השיר, אז אי אפשר להסיר אותו' : 'ה-DJ כבר החליט על השיר הזה'); return; }
+    if (sg && sg.s !== 'pending') { toast(sg.s === 'approved' ? 'DJ שוהם כבר אישרה את השיר, אז הוא נשאר 😉' : 'DJ שוהם כבר החליטה על השיר הזה'); return; }
     openSong = openSong === id ? '' : id;
     renderSongs();
     return;
@@ -476,7 +507,7 @@ async function removeSong(id) {
     songs = songs.filter(x => x.id !== id);
     openSong = '';
     renderSongs();
-    toast('הבקשה הוסרה. אפשר לבקש שיר אחר במקומה', 'ok');
+    toast('הבקשה הוסרה. איזה שיר במקומה?', 'ok');
     loadSongs();
   } catch (err) {
     handleErr(err);
@@ -504,7 +535,7 @@ $('#songForm').addEventListener('submit', async e => {
   const q = $('#songQ').value.trim();
   if (q.length < 2) { toast('כתבו שם של שיר או זמר', 'err'); return; }
   if (!needGuest(() => $('#songGo').click())) return;
-  if (!songsOpen) { toast('ה-DJ סגר את הבקשות לעכשיו', 'err'); return; }
+  if (!songsOpen) { toast('DJ שוהם סגרה את הבקשות לעכשיו', 'err'); return; }
   $('#songQ').blur();
   // simple version: what the guest wrote goes to the DJ as is (no search)
   requestSong({ t: q, a: '', id: '', art: '' });
@@ -550,7 +581,7 @@ async function requestSong(r) {
   requesting = true;
   try {
     const out = await api('addSong', { ...creds(), title: r.t, artist: r.a, itunesId: r.id, art: r.art });
-    if (out.existed) toast(out.own ? 'כבר ביקשת את השיר הזה' : out.status === 'rejected' ? 'השיר הזה כבר ברשימה, וה-DJ החליט לא לנגן אותו' : 'השיר כבר ברשימה. הוספנו לו לב ממך', 'ok');
+    if (out.existed) toast(out.own ? 'כבר ביקשתם את השיר הזה 😉' : out.status === 'rejected' ? 'DJ שוהם החליטה לא לנגן את השיר הזה הערב. תנו שיר אחר?' : 'מישהו כבר ביקש את השיר הזה לפניכם, הוא אצל DJ שוהם 🎶', 'ok');
     else toast('השיר אצל DJ שוהם! 🎶', 'ok');
     results = null; renderResults();
     $('#songQ').value = '';
