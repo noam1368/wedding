@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=Frank+Ruhl+Libre:wght@500;700;900&family=Bellefair&family=Playpen+Sans+Hebrew:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=2d40dbd3">
-<link rel="stylesheet" href="assets/book.css?v=2d40dbd3">
+<link rel="stylesheet" href="assets/style.css?v=13bba526">
+<link rel="stylesheet" href="assets/book.css?v=13bba526">
 <style>
   .hero { position: relative; color: var(--ink); text-align: center; padding: calc(36px + env(safe-area-inset-top)) 16px 22px; overflow: hidden; }
   /* branches and blossoms behind the whole page, staying in place while it scrolls */
@@ -34,6 +34,7 @@
   .hero .date { position: relative; margin: 14px 0 0; font: 800 clamp(40px, 13vw, 62px)/1 'Assistant', sans-serif; color: var(--green-2); letter-spacing: .01em; }
   .hero .when { position: relative; margin: 8px 0 0; font-size: 17px; }
   .hero .when b { font-weight: 800; }
+  a.hero { display: block; text-decoration: none; cursor: pointer; } /* tapping the header goes to the opening screen */
 
   .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; background: var(--band); color: var(--band-ink);
     padding: calc(8px + env(safe-area-inset-top)) 12px 8px; border-bottom: 1px solid var(--line); }
@@ -44,11 +45,11 @@
   .topbar { display: none !important; } /* the navigation bar replaced the bar with the back arrow */
   /* the navigation bar: under the header, it stays at the top of the screen while scrolling */
   .navbar { position: sticky; top: 0; z-index: 20; display: flex; justify-content: space-between; gap: 2px; padding: 6px 6px; margin: 0 0 14px;
-    background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+    background: color-mix(in srgb, var(--sage) 22%, var(--card)); border-top: 1px solid color-mix(in srgb, var(--sage) 35%, var(--line)); border-bottom: 1px solid color-mix(in srgb, var(--sage) 35%, var(--line)); box-shadow: 0 4px 14px rgba(60, 50, 35, .14); }
   .navbar a { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 58px; padding: 4px 4px; border-radius: 14px;
     color: var(--muted); text-decoration: none; font-size: clamp(12px, 3.4vw, 14px); font-weight: 800; line-height: 1.1; text-align: center; white-space: nowrap; }
   .navbar a svg { width: 25px; height: 25px; }
-  .navbar a[aria-current=page] { background: var(--soft); color: var(--green); }
+  .navbar a[aria-current=page] { background: var(--card); color: var(--green); box-shadow: inset 0 -3px 0 var(--green), 0 1px 3px rgba(60, 50, 35, .12); }
   .navbar a.gift { color: var(--sage); }
   .navbar a.soon { opacity: .5; pointer-events: none; }
   .navbar .badge { position: absolute; top: 2px; left: 50%; transform: translateX(-75%); font-size: 10.5px; padding: 1px 6px; }
@@ -170,12 +171,12 @@
   <img class="blossom b1" src="assets/art/branch-corner.webp" alt="">
   <img class="blossom b2" src="assets/art/cloud-sprig.webp" alt="">
 </div>
-<header class="hero">
+<a class="hero" href="#" title="לעמוד הראשי">
   <p class="pre">ברוכים הבאים לחתונה של</p>
   <h1 dir="ltr" aria-label="נועם ומוריאל">NOAM <span class="amp">&amp;</span> MORIEL</h1>
   <p class="date" dir="ltr">27.12.26</p>
   <p class="when">ב<b>"ירוק על המים"</b> קיבוץ חולדה</p>
-</header>
+</a>
 
 <nav class="navbar" aria-label="הכלים">
   <a href="#magnet" data-nav="magnet"><svg aria-hidden="true"><use href="#i-magnet"/></svg>מגנט למזכרת<span id="magBadge" class="badge hidden">מוכן!</span></a>
@@ -339,6 +340,6 @@
   </form>
 </div>
 
-<script type="module" src="assets/guest.js?v=2d40dbd3"></script>
+<script type="module" src="assets/guest.js?v=13bba526"></script>
 </body>
 </html>
