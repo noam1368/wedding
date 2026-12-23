@@ -9,7 +9,7 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-23.4';
+const VERSION = '2026-12-23.5';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
@@ -355,7 +355,7 @@ function songsList() {
   const out = {
     open: prop('SONGS_OPEN') !== '0',
     max: CFG.MAX_OPEN_SONGS, bonusAt: CFG.HEART_BONUS,
-    songs: rows('songs').map(s => ({ id: s.id, t: s.title, a: s.artist, art: s.art, i: s.itunesId, s: s.status || 'pending', at: s.createdAt, g: s.guestId, vs: by[s.id] || [] })),
+    songs: rows('songs').map(s => ({ id: s.id, t: s.title, a: s.artist, art: s.art, i: s.itunesId, s: s.status || 'pending', at: s.createdAt, g: s.guestId, n: s.guestName, vs: by[s.id] || [] })),
   };
   cachePut('songs', out, CFG.LIST_CACHE_SEC);
   return out;
@@ -385,6 +385,7 @@ function addSong(p) {
     let s = songs.find(x => (itunesId && x.itunesId === itunesId) ||
       (norm(x.title) === t && (norm(x.artist) === a || !a || !norm(x.artist))));
     const existed = !!s;
+    if (s && s.status === 'played') fail('already_played', 'נו באמת... כבר היה את זה, איפה הייתם? יאללה, תנו שיר אחר 😉');
     if (!s) {
       const open = songs.filter(x => x.guestId === g.id && (x.status || 'pending') === 'pending').length;
       const limit = CFG.MAX_OPEN_SONGS + heartBonus(g.id, songs);
@@ -408,6 +409,7 @@ function vote(p) {
   return locked(() => {
     const song = rows('songs').find(s => s.id === p.songId) || fail('no_song', 'השיר לא נמצא');
     if (song.guestId === g.id) fail('own_song', 'זה השיר שביקשת. הלב שלך כבר נספר.');
+    if (on && song.status === 'played') fail('played', 'השיר הזה כבר נוגן');
     const mine = rows('votes').filter(v => v.songId === p.songId && v.guestId === g.id);
     if (on && !mine.length) addRow('votes', { songId: p.songId, guestId: g.id, createdAt: nowIso() });
     if (!on && mine.length) {
@@ -657,7 +659,7 @@ function djList(p) {
 
 function djSet(p) {
   djAuth(p);
-  const st = ['pending', 'approved', 'rejected'].indexOf(p.status) >= 0 ? p.status : fail('bad_status', 'מצב לא מוכר');
+  const st = ['pending', 'approved', 'rejected', 'played'].indexOf(p.status) >= 0 ? p.status : fail('bad_status', 'מצב לא מוכר'); // played = נוגן
   return locked(() => {
     const s = rows('songs').find(x => x.id === p.songId) || fail('no_song', 'השיר לא נמצא');
     s.status = st;

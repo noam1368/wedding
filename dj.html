@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=141b29e4">
+<link rel="stylesheet" href="assets/style.css?v=9a884535">
 <style>
   header.top { position: sticky; top: 0; z-index: 10; background: var(--band); color: var(--band-ink); padding: 12px 16px; }
   header.top .in { max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
@@ -51,6 +51,7 @@
   .req.settle .fg { transition: transform .22s ease-out; }
   .req.st-approved .fg { background: var(--ok-bg); border-color: transparent; }
   .req.st-rejected .fg { background: var(--no-bg); border-color: transparent; }
+  .req.st-played .fg { background: var(--played-bg); border-color: transparent; }
   .req .thumb { width: 44px; height: 44px; border-radius: 9px; pointer-events: none; }
   .req .meta { flex: 1 1 0; display: flex; align-items: baseline; gap: 10px; white-space: nowrap; overflow: hidden; }
   .req .meta b { font-size: 18px; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 3em; }
@@ -61,7 +62,7 @@
   .req .meta .sub::before { content: '·'; color: var(--muted); flex: none; }
   .req .heart { cursor: pointer; }
   .req .st { flex: none; font-size: 13px; font-weight: 800; }
-  .req.st-approved .st { color: var(--ok); } .req.st-rejected .st { color: var(--no); }
+  .req.st-approved .st { color: var(--ok); } .req.st-rejected .st { color: var(--no); } .req.st-played .st { color: var(--played); }
   .new { background: var(--gold); color: #fff; font-size: 12px; font-weight: 800; padding: 1px 8px; border-radius: 999px; flex: none; align-self: center; }
   /* the full details, opened from the heart */
   .more { flex-basis: 100%; display: flex; gap: 14px; align-items: flex-start; padding: 6px 2px 4px; cursor: auto; }
@@ -107,6 +108,7 @@
     <button type="button" data-f="all" aria-pressed="true">הכול</button>
     <button type="button" data-f="pending" aria-pressed="false">ממתינים</button>
     <button type="button" data-f="approved" aria-pressed="false">אושרו</button>
+    <button type="button" data-f="played" aria-pressed="false">נוגנו</button>
     <button type="button" data-f="rejected" aria-pressed="false">נדחו</button>
   </div>
   <div class="seg sortseg" id="sortSeg" role="group" aria-label="מיון">
@@ -139,7 +141,8 @@
       <li><b>טעיתם?</b> מיד אחרי הגרירה מופיע למטה "ביטול". אחר כך: לחיצה על השורה ← "החזרה לממתינים". שיר שנדחה אפשר גם לגרור ימינה, ושיר שאושר לגרור שמאלה.</li>
       <li><b>חזרה לממתינים בגרירה:</b> שיר שאושר שגוררים שוב ימינה, או שיר שנדחה שגוררים שוב שמאלה, חוזר לממתינים.</li>
       <li>במחשב גוררים עם העכבר. בפרטים המלאים יש גם כפתורים, למי שנוח יותר ללחוץ.</li>
-      <li><b>סינון, מיון וחיפוש:</b> הכול, ממתינים, אושרו או נדחו. ב"הכול" אפשר למיין לפי סטטוס (קודם מה שעוד לא סימנתם, אחר כך מה שאושר, ובסוף מה שנדחה), לפי לבבות או לפי זמן (החדש למעלה). החיפוש מוצא שיר, זמר או שם של אורח.</li>
+      <li><b>סינון, מיון וחיפוש:</b> הכול, ממתינים, אושרו או נדחו. ב"הכול" אפשר למיין לפי סטטוס (קודם מה שעוד לא סימנתם, אחר כך מה שאושר, מה שנוגן, ובסוף מה שנדחה), לפי לבבות או לפי זמן (החדש למעלה). החיפוש מוצא שיר, זמר או שם של אורח.</li>
+      <li><b>"נוגן":</b> בפרטים של שיר ממתין או מאושר יש כפתור "♪ נוגן". האורחים רואים שהשיר כבר נוגן, ומי שינסה לבקש אותו שוב יקבל הודעה שהוא כבר היה.</li>
       <li><b>"הבקשות פתוחות":</b> לחיצה סוגרת בקשות חדשות, למשל בזמן החופה. האורחים עדיין יכולים לתת לב. לחיצה נוספת פותחת שוב.</li>
     </ul>
     <h3>כדאי לדעת</h3>
@@ -151,6 +154,6 @@
     <button type="button" class="btn primary block ok" data-close>הבנתי</button>
   </div>
 </div>
-<script type="module" src="assets/dj.js?v=141b29e4"></script>
+<script type="module" src="assets/dj.js?v=9a884535"></script>
 </body>
 </html>

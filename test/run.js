@@ -138,6 +138,23 @@ test('songs: a guest removes a request of theirs while it waits for the DJ', () 
   w.err({ action: 'unsong', ...A, songId: s2.songId }, 'decided');
 });
 
+test('songs: played songs, asking again, and the name of who asked', () => {
+  const w = world();
+  const a = w.ok({ action: 'register', name: 'דנה', phone: '0521111111' });
+  const b = w.ok({ action: 'register', name: 'יוסי', phone: '0522222222' });
+  const A = { guestId: a.guestId, token: a.token };
+  const B = { guestId: b.guestId, token: b.token };
+  const s1 = w.ok({ action: 'addSong', ...A, title: 'מלכת הדור' });
+  assert.strictEqual(w.ok({ action: 'songs' }).songs[0].n, 'דנה');
+  w.ok({ action: 'djSet', key: w.prop('DJ_KEY'), songId: s1.songId, status: 'played' });
+  assert.strictEqual(w.ok({ action: 'songs' }).songs[0].s, 'played');
+  w.err({ action: 'addSong', ...B, title: 'מלכת הדור' }, 'already_played');
+  w.err({ action: 'vote', ...B, songId: s1.songId, on: true }, 'played');
+  w.err({ action: 'djSet', key: w.prop('DJ_KEY'), songId: s1.songId, status: 'weird' }, 'bad_status');
+  // a played song frees its place in the guest's open requests
+  ['א', 'ב', 'ג'].forEach(t => w.ok({ action: 'addSong', ...A, title: 'שיר ' + t }));
+});
+
 test('songs: limit of open requests, DJ decisions and closing', () => {
   const w = world();
   const a = w.ok({ action: 'register', name: 'דנה', phone: '0521111111' });

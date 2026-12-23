@@ -1,4 +1,4 @@
-import { $, esc, api, toast, every, time, keyFromHash, demoBar, normText, setupInfo } from './core.js?v=141b29e4';
+import { $, esc, api, toast, every, time, keyFromHash, demoBar, normText, setupInfo } from './core.js?v=9a884535';
 
 const key = keyFromHash();
 setupInfo('infoSeenDj');
@@ -38,7 +38,7 @@ function sorted() {
   const q = normText($('#q').value);
   let list = songs.filter(s => filter === 'all' || s.s === filter);
   if (q) list = list.filter(s => normText(s.t + ' ' + s.a + ' ' + s.by + ' ' + s.voters.join(' ')).includes(q));
-  const rank = { pending: 0, approved: 1, rejected: 2 };
+  const rank = { pending: 0, approved: 1, played: 2, rejected: 3 };
   const hearts = (a, b) => b.voters.length - a.voters.length;
   const newest = (a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0);
   return list.sort((a, b) => {
@@ -60,7 +60,7 @@ paintSort();
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 
-const ST_WORD = { approved: 'אושר', rejected: 'נדחה' };
+const ST_WORD = { approved: 'אושר', rejected: 'נדחה', played: 'נוגן' };
 
 const COPY = '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
 
@@ -68,8 +68,9 @@ const COPY = '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" widt
 function more(s) {
   const id = esc(s.id);
   const big = s.art ? '<img class="big" alt="" src="' + esc(s.art.replace(/100x100bb/, '300x300bb')) + '">' : '<span class="big"><svg><use href="#i-note"/></svg></span>';
-  const acts = (s.s !== 'approved' ? '<button type="button" data-set="approved" data-id="' + id + '">✓ אישור</button>' : '') +
-    (s.s !== 'rejected' ? '<button type="button" data-set="rejected" data-id="' + id + '">✗ דחייה</button>' : '') +
+  const acts = (s.s === 'pending' || s.s === 'rejected' ? '<button type="button" data-set="approved" data-id="' + id + '">✓ אישור</button>' : '') +
+    (s.s === 'pending' || s.s === 'approved' ? '<button type="button" data-set="played" data-id="' + id + '">♪ נוגן</button>' : '') +
+    (s.s === 'pending' || s.s === 'approved' ? '<button type="button" data-set="rejected" data-id="' + id + '">✗ דחייה</button>' : '') +
     (s.s !== 'pending' ? '<button type="button" data-set="pending" data-id="' + id + '">↺ החזרה לממתינים</button>' : '');
   return '<div class="more">' + big + '<div class="info"><div class="ttl"><b dir="auto">' + esc(s.t) + '</b>' +
     '<button type="button" class="copyic" data-copy="' + id + '" aria-label="העתקת שם השיר" title="העתקת שם השיר">' + COPY + '</button></div>' +
@@ -105,7 +106,7 @@ function render() {
   songs.forEach(s => seen.add(s.id));
   first = false;
   const n = st => songs.filter(s => s.s === st).length;
-  $('#count').textContent = n('pending') + ' ממתינים · ' + n('approved') + ' אושרו · ' + n('rejected') + ' נדחו';
+  $('#count').textContent = n('pending') + ' ממתינים · ' + n('approved') + ' אושרו · ' + n('played') + ' נוגנו · ' + n('rejected') + ' נדחו';
   document.title = (n('pending') ? '(' + n('pending') + ') ' : '') + 'מסך ה-DJ';
   const b = $('#openBtn');
   b.textContent = open ? 'הבקשות פתוחות' : 'הבקשות סגורות';
@@ -167,7 +168,7 @@ async function setStatus(id, status, { withUndo = true } = {}) {
   s.s = status; s.d = new Date().toISOString();
   render();
   if (withUndo) {
-    const word = status === 'approved' ? 'אושר' : status === 'rejected' ? 'נדחה' : 'חזר לממתינים';
+    const word = status === 'approved' ? 'אושר' : status === 'rejected' ? 'נדחה' : status === 'played' ? 'נוגן' : 'חזר לממתינים';
     snack(word + ': ' + s.t, () => setStatus(id, before[0], { withUndo: false }));
   }
   try { await api('djSet', { key, songId: id, status }); }
