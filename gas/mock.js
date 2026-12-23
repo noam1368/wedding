@@ -35,6 +35,11 @@
         return out;
       },
       setValues(vals) {
+        // like a real sheet: a column with a list of allowed values refuses anything else
+        for (let i = 0; i < vals.length; i++) for (let j = 0; j < vals[i].length; j++) {
+          const list = (sh.rules || {})[c + j];
+          if (list && r + i > 1 && vals[i][j] !== '' && list.indexOf(String(vals[i][j])) < 0) throw new Error('The data you entered in cell violates the data validation rules set on this cell.');
+        }
         for (let i = 0; i < vals.length; i++) {
           const ri = r - 1 + i;
           while (sh.data.length <= ri) sh.data.push([]);
@@ -53,7 +58,7 @@
       setNumberFormat() { return self; },
       setFontWeight() { return self; },
       setBackground() { return self; },
-      setDataValidation() { return self; },
+      setDataValidation(rule) { sh.rules = sh.rules || {}; sh.rules[c] = rule && rule.list; return self; },
     };
     return self;
   }
@@ -259,7 +264,8 @@
         getActiveSpreadsheet: () => Book,
         flush() {},
         newDataValidation() {
-          const b = { requireValueInList() { return b; }, setAllowInvalid() { return b; }, build() { return {}; } };
+          let list = null;
+          const b = { requireValueInList(l) { list = l.slice(); return b; }, setAllowInvalid() { return b; }, build() { return { list }; } };
           return b;
         },
       };

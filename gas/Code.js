@@ -9,7 +9,7 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-23.5';
+const VERSION = '2026-12-23.6';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
@@ -42,7 +42,7 @@ const TABLES = {
     cols: [['id', 'מזהה'], ['name', 'שם'], ['phone', 'טלפון'], ['token', 'קוד גישה'], ['createdAt', 'נרשם']],
   },
   songs: {
-    sheet: 'שירים', rows: 2000, status: ['pending', 'approved', 'rejected'],
+    sheet: 'שירים', rows: 2000, status: ['pending', 'approved', 'rejected', 'played'],
     cols: [['id', 'מזהה'], ['title', 'שיר'], ['artist', 'זמר'], ['itunesId', 'iTunes'], ['art', 'תמונה'],
       ['guestId', 'ביקש (מזהה)'], ['guestName', 'ביקש'], ['createdAt', 'זמן'], ['status', 'מצב'], ['decidedAt', 'זמן החלטה']],
   },
@@ -661,6 +661,7 @@ function djSet(p) {
   djAuth(p);
   const st = ['pending', 'approved', 'rejected', 'played'].indexOf(p.status) >= 0 ? p.status : fail('bad_status', 'מצב לא מוכר'); // played = נוגן
   return locked(() => {
+    statusRules();
     const s = rows('songs').find(x => x.id === p.songId) || fail('no_song', 'השיר לא נמצא');
     s.status = st;
     s.decidedAt = st === 'pending' ? '' : nowIso();
@@ -668,6 +669,22 @@ function djSet(p) {
     cacheDel('songs');
     return { status: st };
   });
+}
+
+// The status column only accepts the values in TABLES. A sheet made before "played" existed still has the old
+// list and refuses the new value, so the list is brought up to date once (RULES_V marks that it was done).
+const RULES_V = '2';
+function statusRules() {
+  if (prop('RULES_V') === RULES_V) return;
+  Object.keys(TABLES).forEach(t => {
+    const def = TABLES[t];
+    if (!def.status) return;
+    const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(def.sheet);
+    if (!sh) return;
+    const col = keysOf(t).indexOf('status') + 1;
+    sh.getRange(2, col, sh.getMaxRows() - 1, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(def.status, true).setAllowInvalid(false).build());
+  });
+  setProp('RULES_V', RULES_V);
 }
 
 function djOpen(p) {

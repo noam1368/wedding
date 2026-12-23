@@ -151,6 +151,11 @@ test('songs: played songs, asking again, and the name of who asked', () => {
   w.err({ action: 'addSong', ...B, title: 'מלכת הדור' }, 'already_played');
   w.err({ action: 'vote', ...B, songId: s1.songId, on: true }, 'played');
   w.err({ action: 'djSet', key: w.prop('DJ_KEY'), songId: s1.songId, status: 'weird' }, 'bad_status');
+  // a sheet made before "played" existed: its status list is brought up to date on the first decision
+  vm.runInContext("PropertiesService.getScriptProperties().deleteProperty('RULES_V'); setupTable(SpreadsheetApp.getActiveSpreadsheet(), 'songs')", w.ctx);
+  vm.runInContext("TABLES.songs.status = ['pending', 'approved', 'rejected']; setupTable(SpreadsheetApp.getActiveSpreadsheet(), 'songs'); TABLES.songs.status = ['pending', 'approved', 'rejected', 'played']", w.ctx);
+  const s2 = w.ok({ action: 'addSong', ...B, title: 'שיר ישן' });
+  w.ok({ action: 'djSet', key: w.prop('DJ_KEY'), songId: s2.songId, status: 'played' });
   // a played song frees its place in the guest's open requests
   ['א', 'ב', 'ג'].forEach(t => w.ok({ action: 'addSong', ...A, title: 'שיר ' + t }));
 });
