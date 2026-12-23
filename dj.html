@@ -23,6 +23,13 @@
   .seg button { border: 0; background: none; min-height: 40px; padding: 4px 14px; border-radius: 999px; font-weight: 700; cursor: pointer; }
   .seg button[aria-pressed=true] { background: var(--green); color: var(--on-green); }
   .tools input { flex: 1 1 200px; min-height: 44px; }
+  .sortseg { align-items: center; }
+  .sortseg .lbl { padding: 0 8px 0 4px; font-weight: 700; color: var(--muted); font-size: 14px; }
+  .sortseg button { min-height: 36px; padding: 2px 12px; font-size: 14px; }
+  .req .fg { cursor: pointer; }
+  .more .ttl { display: flex; align-items: flex-start; gap: 8px; }
+  .copyic { flex: none; width: 36px; height: 36px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+  .copyic svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .upd { font-size: 14px; }
   main { max-width: 1240px; margin: 14px auto 60px; padding: 0 16px; }
   #list { display: grid; gap: 6px; }
@@ -97,15 +104,21 @@
 </div></header>
 <div class="tools">
   <div class="seg" role="group" aria-label="סינון">
-    <button type="button" data-f="pending" aria-pressed="true">ממתינים</button>
+    <button type="button" data-f="all" aria-pressed="true">הכול</button>
+    <button type="button" data-f="pending" aria-pressed="false">ממתינים</button>
     <button type="button" data-f="approved" aria-pressed="false">אושרו</button>
     <button type="button" data-f="rejected" aria-pressed="false">נדחו</button>
-    <button type="button" data-f="all" aria-pressed="false">הכול</button>
+  </div>
+  <div class="seg sortseg" id="sortSeg" role="group" aria-label="מיון">
+    <span class="lbl">מיון:</span>
+    <button type="button" data-sort="status" aria-pressed="true">סטטוס</button>
+    <button type="button" data-sort="hearts" aria-pressed="false">לבבות</button>
+    <button type="button" data-sort="time" aria-pressed="false">זמן</button>
   </div>
   <input type="search" id="q" placeholder="חיפוש שיר, זמר או אורח" aria-label="חיפוש">
   <span class="upd muted" id="upd"></span>
 </div>
-<p class="hint muted">גוררים שורה <b>ימינה</b> לאישור ו<b>שמאלה</b> לדחייה. שיר שכבר הוחלט חוזר לממתינים בגרירה לצד השני. לחיצה על הלב פותחת את הפרטים המלאים.</p>
+<p class="hint muted">גוררים שורה <b>ימינה</b> לאישור ו<b>שמאלה</b> לדחייה. שיר שכבר הוחלט חוזר לממתינים בגרירה לצד השני. לחיצה על השורה פותחת את הפרטים.</p>
 <main><div id="list"><p class="empty">טוען…</p></div></main>
 <div id="snack" class="snack hidden" role="status"><span id="snackText"></span><button type="button" id="snackUndo">ביטול</button></div>
 <div id="info" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
@@ -116,17 +129,17 @@
     <h3>מה רואים בכל שורה</h3>
     <ul>
       <li>שם השיר והזמר, מי ביקש ומתי.</li>
-      <li>לב עם מספר: כמה אורחים רוצים את השיר, כולל מי שביקש. לחיצה על הלב פותחת את הפרטים המלאים של השיר: השם המלא, הזמר, מי ביקש ומתי.</li>
+      <li>לב עם מספר: כמה אורחים רוצים את השיר, כולל מי שביקש. לחיצה על השורה (או על הלב) פותחת את הפרטים של השיר: השם המלא עם כפתור העתקה, הזמר ומי ביקש.</li>
       <li>"חדש": בקשה שהגיעה מאז שפתחתם את המסך.</li>
     </ul>
     <h3>מה עושים</h3>
     <ul>
       <li><b>גרירה ימינה = אישור:</b> השורה נצבעת בירוק אצל כל האורחים.</li>
       <li><b>גרירה שמאלה = דחייה:</b> השורה נצבעת באדום, ואי אפשר יותר לתת לשיר לב.</li>
-      <li><b>טעיתם?</b> מיד אחרי הגרירה מופיע למטה "ביטול". אחר כך: לחיצה על הלב ← "החזרה לממתינים". שיר שנדחה אפשר גם לגרור ימינה, ושיר שאושר לגרור שמאלה.</li>
+      <li><b>טעיתם?</b> מיד אחרי הגרירה מופיע למטה "ביטול". אחר כך: לחיצה על השורה ← "החזרה לממתינים". שיר שנדחה אפשר גם לגרור ימינה, ושיר שאושר לגרור שמאלה.</li>
       <li><b>חזרה לממתינים בגרירה:</b> שיר שאושר שגוררים שוב ימינה, או שיר שנדחה שגוררים שוב שמאלה, חוזר לממתינים.</li>
       <li>במחשב גוררים עם העכבר. בפרטים המלאים יש גם כפתורים, למי שנוח יותר ללחוץ.</li>
-      <li><b>סינון וחיפוש:</b> ממתינים, אושרו, נדחו או הכול. החיפוש מוצא שיר, זמר או שם של אורח.</li>
+      <li><b>סינון, מיון וחיפוש:</b> הכול, ממתינים, אושרו או נדחו. ב"הכול" אפשר למיין לפי סטטוס (קודם מה שעוד לא סימנתם, אחר כך מה שאושר, ובסוף מה שנדחה), לפי לבבות או לפי זמן (החדש למעלה). החיפוש מוצא שיר, זמר או שם של אורח.</li>
       <li><b>"הבקשות פתוחות":</b> לחיצה סוגרת בקשות חדשות, למשל בזמן החופה. האורחים עדיין יכולים לתת לב. לחיצה נוספת פותחת שוב.</li>
     </ul>
     <h3>כדאי לדעת</h3>

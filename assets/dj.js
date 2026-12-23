@@ -5,7 +5,8 @@ setupInfo('infoSeenDj');
 demoBar('<a href="index.html">דף האורחים</a> ·');
 let songs = [];
 let open = true;
-let filter = 'pending';
+let filter = 'all';
+let sortBy = (() => { try { return localStorage.getItem('djSort') || 'status'; } catch { return 'status'; } })();
 const seen = new Set();
 let first = true;
 const opened = new Set();     // rows showing their full details
@@ -37,30 +38,42 @@ function sorted() {
   let list = songs.filter(s => filter === 'all' || s.s === filter);
   if (q) list = list.filter(s => normText(s.t + ' ' + s.a + ' ' + s.by + ' ' + s.voters.join(' ')).includes(q));
   const rank = { pending: 0, approved: 1, rejected: 2 };
+  const hearts = (a, b) => b.voters.length - a.voters.length;
+  const newest = (a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0);
   return list.sort((a, b) => {
-    if (filter === 'all' && rank[a.s] !== rank[b.s]) return rank[a.s] - rank[b.s];
-    if (a.s !== 'pending' && filter !== 'all') return (a.d < b.d ? 1 : -1);
-    return b.voters.length - a.voters.length || (a.at < b.at ? -1 : 1);
+    if (filter === 'all') {
+      if (sortBy === 'time') return newest(a, b);
+      if (sortBy === 'hearts') return hearts(a, b) || newest(a, b);
+      if (rank[a.s] !== rank[b.s]) return rank[a.s] - rank[b.s]; // status: not marked yet, approved, rejected
+      return hearts(a, b) || (a.at < b.at ? -1 : 1);
+    }
+    if (a.s !== 'pending') return (a.d < b.d ? 1 : -1);
+    return hearts(a, b) || (a.at < b.at ? -1 : 1);
   });
 }
+function paintSort() {
+  $('#sortSeg').classList.toggle('hidden', filter !== 'all');
+  document.querySelectorAll('[data-sort]').forEach(x => x.setAttribute('aria-pressed', String(x.getAttribute('data-sort') === sortBy)));
+}
+paintSort();
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 
 const ST_WORD = { approved: 'אושר', rejected: 'נדחה' };
 
-// The full details of a song, opened from its heart. The buttons are for whoever prefers clicking to dragging.
+const COPY = '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
+
+// The details of a song, opened by tapping its row (or its heart). The buttons are for whoever prefers clicking to dragging.
 function more(s) {
   const id = esc(s.id);
   const big = s.art ? '<img class="big" alt="" src="' + esc(s.art.replace(/100x100bb/, '300x300bb')) + '">' : '<span class="big"><svg><use href="#i-note"/></svg></span>';
-  const n = s.voters.length;
   const acts = (s.s !== 'approved' ? '<button type="button" data-set="approved" data-id="' + id + '">✓ אישור</button>' : '') +
     (s.s !== 'rejected' ? '<button type="button" data-set="rejected" data-id="' + id + '">✗ דחייה</button>' : '') +
-    (s.s !== 'pending' ? '<button type="button" data-set="pending" data-id="' + id + '">↺ החזרה לממתינים</button>' : '') +
-    '<button type="button" data-copy="' + id + '">העתקת שם השיר</button>';
-  return '<div class="more">' + big + '<div class="info"><b dir="auto">' + esc(s.t) + '</b>' +
+    (s.s !== 'pending' ? '<button type="button" data-set="pending" data-id="' + id + '">↺ החזרה לממתינים</button>' : '');
+  return '<div class="more">' + big + '<div class="info"><div class="ttl"><b dir="auto">' + esc(s.t) + '</b>' +
+    '<button type="button" class="copyic" data-copy="' + id + '" aria-label="העתקת שם השיר" title="העתקת שם השיר">' + COPY + '</button></div>' +
     (s.a ? '<span class="art" dir="auto">' + esc(s.a) + '</span>' : '') +
     '<span class="muted">ביקש/ה: ' + esc(s.by) + ' · ' + time(s.at) + '</span>' +
-    '<span class="muted">' + (n === 1 ? 'לב אחד' : n + ' לבבות') + (s.s !== 'pending' && s.d ? ' · ' + ST_WORD[s.s] + ' ב-' + time(s.d) : '') + '</span>' +
     '<div class="mact">' + acts + '</div></div></div>';
 }
 
@@ -103,7 +116,14 @@ document.addEventListener('click', async e => {
   if (f) {
     filter = f.getAttribute('data-f');
     document.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', String(x === f)));
-    render();
+    paintSort(); render();
+    return;
+  }
+  const so = e.target.closest('[data-sort]');
+  if (so) {
+    sortBy = so.getAttribute('data-sort');
+    try { localStorage.setItem('djSort', sortBy); } catch {}
+    paintSort(); render();
     return;
   }
   if (swiped) return;
@@ -116,7 +136,10 @@ document.addEventListener('click', async e => {
     return;
   }
   const b = e.target.closest('[data-set]');
-  if (b) setStatus(b.getAttribute('data-id'), b.getAttribute('data-set'));
+  if (b) { setStatus(b.getAttribute('data-id'), b.getAttribute('data-set')); return; }
+  // a tap anywhere on the row opens or closes its details (not inside the open details)
+  const r = e.target.closest('.req');
+  if (r && !e.target.closest('.more, button, a, input')) { const id = r.dataset.row; opened.has(id) ? opened.delete(id) : opened.add(id); render(); }
 });
 
 // ---- approve / reject / back to waiting -------------------------------------------
