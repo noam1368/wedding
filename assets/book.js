@@ -1,9 +1,11 @@
 // The blessing book on the guest page: everyone reads everyone's blessings, page by page,
 // and writes theirs in a free place. Two places on each page. Photos and videos are kept in Drive.
-import { PageFlip } from './vendor/page-flip.module.js?v=a2302d92';
-import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep } from './core.js?v=a2302d92';
+import { PageFlip } from './vendor/page-flip.module.js?v=0b5b3a97';
+import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep } from './core.js?v=0b5b3a97';
 
 const PER_PAGE = 2;
+// the shape of the book: wide (landscape, the two places side by side) or tall (portrait, one above the other)
+const WIDE = true;
 const MIN_PAGES = 8;
 // a long blessing gets a whole page (both places of a page); the server uses the same rule
 const LONG_CHARS = 260;
@@ -136,6 +138,7 @@ function updateNav() {
 
 function buildFlip(total) {
   const host = $('#bookFlip');
+  stage().classList.toggle('wide', WIDE);
   if (flip) { try { flip.destroy(); } catch {} flip = null; }
   host.replaceChildren();
   const box = document.createElement('div');
@@ -143,7 +146,8 @@ function buildFlip(total) {
   const pages = [];
   for (let i = 0; i < total; i++) { const el = makePage(i, total); box.appendChild(el); pages.push(el); }
   flip = new PageFlip(box, {
-    width: 420, height: 600, size: 'stretch', minWidth: 230, maxWidth: 560, minHeight: 330, maxHeight: 800,
+    ...(WIDE ? { width: 600, height: 420, minWidth: 260, maxWidth: 720, minHeight: 180, maxHeight: 520 } : { width: 420, height: 600, minWidth: 230, maxWidth: 560, minHeight: 330, maxHeight: 800 }),
+    size: 'stretch',
     usePortrait: true, showCover: true, drawShadow: true, maxShadowOpacity: .55, flippingTime: 850,
     mobileScrollSupport: true, clickEventForward: true, disableFlipByClick: true, swipeDistance: 25,
     showPageCorners: true, startPage: Math.min(cur, total - 1), autoSize: true,

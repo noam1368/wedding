@@ -176,3 +176,34 @@
 .viewpanel .vsig { font: 700 18px/1.3 var(--serif); text-align: left; margin: 0 0 4px; }
 .viewpanel .vwhen { text-align: left; margin: 0 0 16px; }
 .viewpanel .vnote { margin: 8px 0 0; }
+
+/* ---- the wide (landscape) book: the two places side by side ---- */
+.bookstage.wide { width: min(100%, 720px, calc((100vh - 230px) * 1.43)); width: min(100%, 720px, calc((100svh - 230px) * 1.43)); }
+.wide .page .pin { padding: 12px 14px 24px 16px; }
+.wide .slots { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.wide .slots.one { grid-template-columns: minmax(0, 1fr); }
+.wide .slot { padding: 8px 8px 6px; gap: 5px; }
+.wide .slot.filled:first-child::after { top: 10%; bottom: 10%; left: -5px; right: auto; border-bottom: 0; border-left: 1px solid var(--line); }
+.wide .slot .media { height: 42%; }
+.wide .slot .txt { font-size: 14.5px; line-height: 1.4; }
+.wide .slot .sig { font-size: 14px; }
+.wide .slot.empty .plus { width: 38px; height: 38px; font-size: 24px; }
+.wide .slot.empty b { font-size: 16px; }
+.wide .slot.empty small { font-size: 12.5px; }
+.wide .slot.full .media { height: 46%; }
+.wide .pno { bottom: 6px; font-size: 12px; }
+.wide .leather .pin { gap: 4px; padding: 20px 26px; }
+.wide .leather .names { font-size: clamp(26px, 7.4vw, 44px); }
+.wide .leather .date { font-size: 14px; }
+.wide .leather .rule { font-size: 20px; }
+.wide .leather .kicker { font-size: 13.5px; }
+.wide .leather .lead { font-size: 13.5px; max-width: 340px; margin: 2px 0 0; }
+.wide .leather .sofar { font-size: 12.5px; margin: 0; }
+.wide .cover .art.tr { width: 30%; }
+.wide .back .art.tr { width: 26%; }
+.wide .back .names { font-size: 26px; }
+/* on a computer the wide book opens as a spread of two pages: give it room */
+@media (min-width: 900px) {
+  .bookwrap:has(.bookstage.wide) { max-width: 1120px; }
+  .bookstage.wide { width: min(100%, 1060px, calc((100vh - 260px) * 2.86)); width: min(100%, 1060px, calc((100svh - 260px) * 2.86)); }
+}
