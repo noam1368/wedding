@@ -1,11 +1,11 @@
 // The blessing book on the guest page: everyone reads everyone's blessings, page by page,
 // and writes theirs in a free place. Two places on each page. Photos and videos are kept in Drive.
-import { PageFlip } from './vendor/page-flip.module.js?v=0b5b3a97';
-import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep } from './core.js?v=0b5b3a97';
+import { PageFlip } from './vendor/page-flip.module.js?v=4b26e48d';
+import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep } from './core.js?v=4b26e48d';
 
 const PER_PAGE = 2;
 // the shape of the book: wide (landscape, the two places side by side) or tall (portrait, one above the other)
-const WIDE = true;
+const WIDE = false;
 const MIN_PAGES = 8;
 // a long blessing gets a whole page (both places of a page); the server uses the same rule
 const LONG_CHARS = 260;
@@ -95,13 +95,12 @@ function slotHtml(s, full) {
 
 const GOLD_NAMES = '<p class="foil names">נועם ומוריאל</p>';
 function coverHtml() {
-  const n = data.items.length;
   return '<img class="art tr" src="assets/art/branch-corner.webp" alt="" aria-hidden="true">' +
     '<p class="kicker">ספר הברכות של</p>' + GOLD_NAMES +
     '<p class="foil date" dir="ltr">27 · 12 · 2026</p>' +
     '<span class="foil rule" aria-hidden="true">❦</span>' +
     '<p class="lead">דפדפו, קראו את הברכות של כולם, ומצאו מקום פנוי לברכה שלכם.</p>' +
-    '<p class="sofar">' + (!loaded ? 'טוען את הספר…' : n ? 'כבר נכתבו ' + n + ' ברכות' : 'עוד אין ברכות. תהיו הראשונים!') + '</p>';
+    (loaded ? '' : '<p class="sofar">טוען את הספר…</p>');
 }
 function backHtml() {
   return '<img class="art tr" src="assets/art/branch-corner.webp" alt="" aria-hidden="true">' +
@@ -131,7 +130,7 @@ function updateNav() {
   $('#bookPrev').disabled = cur <= 0;
   $('#bookNext').disabled = cur >= total - 1;
   $('#bookPos').textContent = cur === 0 ? 'כריכה' : cur === total - 1 ? 'סוף הספר' : 'עמוד ' + cur + ' מתוך ' + (total - 2);
-  $('#bookCount').textContent = loaded ? data.items.length + ' ברכות בספר' : '';
+  $('#bookCount').textContent = ''; // how many blessings there are is not shown
   $('#bookMine').classList.toggle('hidden', !mine().length);
   $('#bookMine').textContent = mine().length > 1 ? 'הברכות שלי' : 'הברכה שלי';
 }
