@@ -213,6 +213,8 @@
         const rem = q('removeParents').split(',').filter(Boolean);
         if (rem.some(id => f.parents.indexOf(id) < 0)) return resp(400, '{"error":"notAParent"}');
         f.parents = f.parents.filter(id => rem.indexOf(id) < 0).concat(add.filter(id => f.parents.indexOf(id) < 0));
+        const body = JSON.parse(opts.payload || '{}');
+        if (typeof body.trashed === 'boolean') f.trashed = body.trashed;
         return resp(200, JSON.stringify(pick(f)));
       }
       if (method === 'get' && one) {
@@ -221,6 +223,8 @@
       }
       if (method === 'get' && path.indexOf('files?') === 0) {
         const q = decodeURIComponent((/[?&]q=([^&]*)/.exec(path) || [])[1] || '');
+        const all = /^'([^']+)' in parents and trashed = false and mimeType != /.exec(q);
+        if (all) return resp(200, JSON.stringify({ files: Object.values(S.files).filter(f => !f.trashed && f.parents.indexOf(all[1]) >= 0).map(pick) }));
         const m = /'([^']+)' in parents and name = '((?:[^'\\]|\\.)*)'/.exec(q);
         const parent = m ? m[1] : '';
         const name = m ? m[2].replace(/\\(.)/g, '$1') : '';

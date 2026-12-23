@@ -1,8 +1,8 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
-  ringHtml, setRing, sleep,
-} from './core.js?v=73f1a2d3';
-import { initBook, enterBook, videoInfo } from './book.js?v=73f1a2d3';
+  ringHtml, setRing, sleep, DEMO,
+} from './core.js?v=d3c82125';
+import { initBook, enterBook, videoInfo } from './book.js?v=d3c82125';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לאלבום', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
@@ -636,5 +636,18 @@ $('#themeBtn').addEventListener('click', () => {
 paintTheme();
 
 // ---- start ----------------------------------------------------------------------
+// after Noam resets the system, this phone forgets the old guest and what it sent
+async function checkReset() {
+  try {
+    const r = await api('ping', {}, { retries: 0, timeout: 15000 });
+    const gen = String(r.gen ?? '');
+    const had = store.get('gen');
+    store.set('gen', gen);
+    if (had == null || had === gen) return;
+    ['guest', 'mine', 'magThumbs', 'readySeen', 'readyAck', 'magActive', 'blessDraft', 'bookMedia'].forEach(k => store.del(k));
+    location.reload();
+  } catch { /* offline: check next time */ }
+}
 initBook({ needGuest, handleErr });
 show();
+if (!DEMO) checkReset();

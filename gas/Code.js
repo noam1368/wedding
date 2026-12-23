@@ -9,7 +9,7 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-24.2';
+const VERSION = '2026-12-24.3';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
@@ -317,6 +317,7 @@ function ping() {
   return {
     time: nowIso(), version: VERSION, setup: !!prop('FOLDER_MAGNETS'),
     songsOpen: prop('SONGS_OPEN') !== '0', magnetsOpen: prop('MAGNETS_OPEN') !== '0',
+    gen: prop('GEN') || '0', // changes after a reset: phones forget what they remember
   };
 }
 
@@ -1103,4 +1104,29 @@ function clearTestData() {
   setProp('GEN', String((Number(prop('GEN')) || 0) + 1));
   cacheDel('songs');
   cacheDel('book_n');
+  cacheDel('gallery');
+}
+
+// איפוס מלא לפני בדיקות חדשות: מנקה את הטבלאות (כמו clearTestData) ומעביר לאשפה של Drive
+// את כל מה שאורחים העלו: תמונות לזוג, מגנטים (גם מודפסים), תמונות הספר ובדיקות.
+// קובצי ההדפסה (השלטים) לא נמחקים. מה שבאשפה אפשר לשחזר 30 יום. מריצים מהעורך.
+function resetAll() {
+  clearTestData();
+  const out = {};
+  ['FOLDER_COUPLE', 'FOLDER_MAGNETS', 'FOLDER_PRINTED', 'FOLDER_BLESSINGS', 'FOLDER_TEST'].forEach(k => {
+    const folder = prop(k);
+    let n = 0;
+    if (folder) {
+      for (let round = 0; round < 50; round++) {
+        const q = "'" + folder + "' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder'";
+        const r = drive('get', 'files?pageSize=200&fields=files(id)&q=' + encodeURIComponent(q));
+        const files = (r && r.files) || [];
+        if (!files.length) break;
+        files.forEach(f => { drive('patch', 'files/' + encodeURIComponent(f.id), { trashed: true }); n++; });
+      }
+    }
+    out[k] = n;
+  });
+  Logger.log(JSON.stringify(out));
+  return out;
 }

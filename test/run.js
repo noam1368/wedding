@@ -139,6 +139,23 @@ test('magnets: the third one goes in, the fourth waits; a failed upload on a pho
   const log = vm.runInContext("rows('log')", w.ctx);
   assert.ok(log.some(r => r.action === 'phone:magnet' && /file_unreadable/.test(r.error)));
 });
+test('resetAll: empty tables, uploads go to the trash, print files stay, phones see a new gen', () => {
+  const w = world();
+  const g = w.ok({ action: 'register', name: 'נועם', phone: '0521234567' });
+  const G = { guestId: g.guestId, token: g.token };
+  const gen0 = w.ok({ action: 'ping' }).gen;
+  const st = w.ok({ action: 'startUpload', ...G, kind: 'couple', name: 'a.jpg', size: 1000, mime: 'image/jpeg' });
+  const f = w.ctx.GasMock.completeSession(st.sessionUrl);
+  w.ok({ action: 'finishUpload', ...G, uploadId: st.uploadId, fileId: f.id, share: true });
+  w.ok({ action: 'addSong', ...G, title: 'שיר' });
+  const out = vm.runInContext('resetAll()', w.ctx);
+  assert.strictEqual(out.FOLDER_COUPLE, 1);
+  assert.notStrictEqual(w.ok({ action: 'ping' }).gen, gen0);
+  assert.strictEqual(w.call({ action: 'myStatus', ...G }).error, 'auth');
+  assert.strictEqual(w.ok({ action: 'gallery' }).items.length, 0);
+  assert.strictEqual(w.ok({ action: 'songs' }).songs.length, 0);
+  assert.strictEqual(vm.runInContext("rows('photos').length", w.ctx), 0);
+});
 test('book: a long blessing takes a whole free page', () => {
   const w = world();
   const g = [1, 2, 3].map(i => w.ok({ action: 'register', name: 'אורח ' + i, phone: '052100000' + i }));
