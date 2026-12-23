@@ -9,7 +9,7 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-23.3';
+const VERSION = '2026-12-23.4';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
@@ -23,8 +23,8 @@ const CFG = {
   MAX_FILE_MB: 40,
   MAX_VIDEO_MB: 150,      // סרטון לספר הברכות (עד 30 שניות, נבדק בטלפון)
   COUPLE_VIDEO_MB: 200,   // סרטון ב"תמונות לזוג" בערב החתונה (הדף מגביל לדקה)
-  COUPLE_VIDEO_MB_AFTER: 300, // ומהבוקר שאחרי, בלי הגבלת אורך
-  VIDEO_FREE_FROM: '2026-12-28T04:00:00Z', // 06:00 בישראל
+  COUPLE_VIDEO_MB_AFTER: 300, // ומשתיים בלילה, בלי הגבלת אורך
+  VIDEO_FREE_FROM: '2026-12-28T00:00:00Z', // 02:00 בלילה בישראל, כבר בדרך הביתה
   MAX_BLESSINGS: 3,       // ברכות מאותו טלפון (משפחה עם טלפון אחד)
   MAX_BLESSING_CHARS: 1000,
   BOOK_SLOTS: 2000,       // מקומות בספר. בכל עמוד 2

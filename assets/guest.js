@@ -117,7 +117,7 @@ const videoFree = () => Date.now() >= Date.parse((CONFIG.VIDEO || {}).freeFrom |
 // how long and how big a video may be: short during the evening, free from the day after
 function videoLimitText() {
   const V = CONFIG.VIDEO;
-  return videoFree() ? 'סרטונים עד ' + V.mbAfter + 'MB, בכל אורך.' : 'סרטונים עד דקה. סרטונים ארוכים? אפשר להעלות גם מחר, מהבית.';
+  return videoFree() ? 'סרטונים עד ' + V.mbAfter + 'MB, בכל אורך.' : 'סרטונים עד דקה. סרטונים ארוכים? משתיים בלילה אפשר להעלות אותם בכל אורך, גם בדרך הביתה.';
 }
 $('#pickPhotos').addEventListener('change', async e => {
   const files = [...e.target.files];
@@ -127,10 +127,10 @@ $('#pickPhotos').addEventListener('change', async e => {
     const it = { file, id: 'q' + (++seq), state: 'wait', p: 0, video: isVideo(file) };
     if (it.video) {
       const mbMax = videoFree() ? V.mbAfter : V.mb;
-      if (file.size > mbMax * 1048576) { toast('הסרטון גדול מדי (' + Math.round(file.size / 1048576) + 'MB). אפשר עד ' + mbMax + 'MB' + (videoFree() ? '' : '. מחר אפשר עד ' + V.mbAfter + 'MB'), 'err'); continue; }
+      if (file.size > mbMax * 1048576) { toast('הסרטון גדול מדי (' + Math.round(file.size / 1048576) + 'MB). אפשר עד ' + mbMax + 'MB' + (videoFree() ? '' : '. משתיים בלילה אפשר עד ' + V.mbAfter + 'MB'), 'err'); continue; }
       const info = await videoInfo(file);
       if (!videoFree() && info.duration > V.sec + 1) {
-        toast('הסרטון ארוך מדי (' + Math.round(info.duration) + ' שניות). הערב אפשר עד דקה, ומחר אפשר להעלות אותו מהבית בכל אורך', 'err');
+        toast('הסרטון ארוך מדי (' + Math.round(info.duration) + ' שניות). כרגע אפשר עד דקה, ומשתיים בלילה אפשר להעלות אותו בכל אורך, גם בדרך הביתה', 'err');
         URL.revokeObjectURL(info.url);
         continue;
       }
