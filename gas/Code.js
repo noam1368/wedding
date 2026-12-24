@@ -9,7 +9,7 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-24.4';
+const VERSION = '2026-12-24.5';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
@@ -20,7 +20,7 @@ const CFG = {
   LONG_BLESSING: 260,     // ברכה ארוכה מזה (או עם תמונה/סרטון ויותר מ-90 תווים) מקבלת עמוד שלם: שני המקומות של העמוד
   LONG_WITH_MEDIA: 90,         // כל שיר של אורח שהגיע ל-5 לבבות (כמו שמוצג, כולל הלב שלו) נותן לו עוד בקשה
   MAX_FILE_MB: 40,
-  MAX_VIDEO_MB: 150,      // סרטון לספר הברכות (עד 30 שניות, נבדק בטלפון)
+  MAX_VIDEO_MB: 200,      // סרטון לספר הברכות (עד דקה, נבדק בטלפון)
   COUPLE_VIDEO_MB: 200,   // סרטון ב"תמונות לזוג" בערב החתונה (הדף מגביל לדקה)
   COUPLE_VIDEO_MB_AFTER: 300, // ומשתיים בלילה, בלי הגבלת אורך
   VIDEO_FREE_FROM: '2026-12-28T00:00:00Z', // 02:00 בלילה בישראל, כבר בדרך הביתה
@@ -111,7 +111,7 @@ const ACTIONS = {
   ping, register, songs: songsList, addSong, vote, unsong, gallery,
   startUpload, uploadChunk, finishUpload, myStatus, clientError,
   djList, djSet, djOpen, phList, phSet, phOpen, phFile, stats,
-  book: bookList, bless, unbless,
+  book: bookList, bless, rebless, unbless,
 };
 
 function route(p) {
@@ -838,7 +838,7 @@ function bookList() {
   const cached = cacheGetBig('book');
   if (cached) return cached;
   const out = {
-    max: CFG.MAX_BLESSING_CHARS, mine: CFG.MAX_BLESSINGS, fonts: FONTS,
+    max: CFG.MAX_BLESSING_CHARS, mine: CFG.MAX_BLESSINGS, fonts: FONTS, vk: videoKey(),
     items: rows('blessings').filter(b => (b.status || 'visible') === 'visible').map(b => ({
       id: b.id, s: Number(b.slot), g: b.guestId, n: b.signature || b.guestName, t: b.text, f: b.font,
       m: b.fileId, mt: b.mediaType, at: b.createdAt,
@@ -855,12 +855,16 @@ function gallery() {
   const items = rows('photos').filter(x => x.kind === 'couple' && x.shared === 'yes' && (x.status || 'visible') === 'visible')
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
     .map(x => ({ id: x.id, f: x.fileId, v: /^video\//.test(x.mime) ? 1 : 0, at: x.createdAt }));
-  const out = { items };
+  const out = { items, vk: videoKey() };
   cachePut('gallery', out, 15);
   return out;
 }
 
 // מאפשר לכל מי שיש לו את הקישור לקובץ לראות אותו. רק קבצים של הספר, כדי שכל האורחים יראו אותם בספר.
+// מפתח Drive API לנגן הסרטונים באתר. עובד רק מהאתר שלנו (הגבלה בהגדרות המפתח ב-Google Cloud),
+// ונשמר במאפייני הסקריפט (DRIVE_KEY), לא במאגר.
+function videoKey() { return prop('DRIVE_KEY') || ''; }
+
 function shareAnyone(fileId) {
   drive('post', 'files/' + encodeURIComponent(fileId) + '/permissions?fields=id', { role: 'reader', type: 'anyone' });
 }
@@ -869,13 +873,43 @@ function isLongBlessing(text, fileId) {
   return String(text || '').length > CFG.LONG_BLESSING || (!!fileId && String(text || '').length > CFG.LONG_WITH_MEDIA);
 }
 
+// a font for each line ("frank,playpen,..."), or one font for all of it
+function fontsOf(f) {
+  const fl = String(f || '').split(',').slice(0, 300).map(x => (FONTS.indexOf(x) >= 0 ? x : FONTS[0]));
+  return fl.length && fl.every(x => x === fl[0]) ? fl[0] : fl.join(',');
+}
+
+// אורח עורך ברכה שלו (רק שלו): טקסט, כתב, חתימה ותמונה/סרטון. המקום בספר לא משתנה.
+function rebless(p) {
+  const g = auth(p);
+  const text = cleanText(p.text, CFG.MAX_BLESSING_CHARS);
+  const signature = clean(p.signature, 40) || g.name;
+  const font = fontsOf(p.font);
+  return locked(() => {
+    const b = rows('blessings').find(x => x.id === p.id && x.guestId === g.id && (x.status || 'visible') !== 'deleted');
+    if (!b) fail('no_blessing', 'הברכה לא נמצאה');
+    let fileId = '', mediaType = '';
+    if (p.fileId && p.fileId === b.fileId) { fileId = b.fileId; mediaType = b.mediaType; }
+    else if (p.fileId) {
+      const ph = rows('photos').find(x => x.fileId === p.fileId && x.kind === 'blessing' && x.guestId === g.id);
+      if (!ph) fail('no_file', 'הקובץ לא נמצא. נסו לצרף אותו שוב');
+      fileId = ph.fileId;
+      mediaType = /^video\//.test(ph.mime) ? 'video' : 'image';
+      shareAnyone(fileId);
+    }
+    if (!text && !fileId) fail('empty', 'כתבו ברכה או צרפו תמונה');
+    Object.assign(b, { text, font, signature, fileId, mediaType });
+    setRow('blessings', b);
+    cacheDel('book_n');
+    return { id: b.id, slot: Number(b.slot) };
+  });
+}
+
 function bless(p) {
   const g = auth(p);
   const text = cleanText(p.text, CFG.MAX_BLESSING_CHARS);
   const signature = clean(p.signature, 40) || g.name;
-  // a font for each line ("frank,playpen,..."), or one font for all of it
-  const fl = String(p.font || '').split(',').slice(0, 300).map(f => (FONTS.indexOf(f) >= 0 ? f : FONTS[0]));
-  const font = fl.length && fl.every(f => f === fl[0]) ? fl[0] : fl.join(',');
+  const font = fontsOf(p.font);
   let slot = Math.floor(Number(p.slot));
   if (!(slot >= 0 && slot < CFG.BOOK_SLOTS)) slot = -1;
   let fileId = '';

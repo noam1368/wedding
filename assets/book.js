@@ -1,7 +1,8 @@
 // The blessing book on the guest page: everyone reads everyone's blessings, page by page,
 // and writes theirs in a free place. Two places on each page. Photos and videos are kept in Drive.
-import { PageFlip } from './vendor/page-flip.module.js?v=8384ea4d';
-import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep, readNow } from './core.js?v=8384ea4d';
+import { mountVideo, setVideoKey } from './player.js?v=60c57c05';
+import { PageFlip } from './vendor/page-flip.module.js?v=60c57c05';
+import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep, readNow } from './core.js?v=60c57c05';
 
 const PER_PAGE = 2;
 // the shape of the book: wide (landscape, the two places side by side) or tall (portrait, one above the other)
@@ -11,8 +12,8 @@ const MIN_PAGES = 8;
 const LONG_CHARS = 260;
 const LONG_WITH_MEDIA = 90;
 const isLong = (t, m) => (t || '').length > LONG_CHARS || (!!m && (t || '').length > LONG_WITH_MEDIA);
-const MAX_VIDEO_SEC = 30;
-const MAX_VIDEO_MB = 150;
+const MAX_VIDEO_SEC = 60;
+const MAX_VIDEO_MB = 200;
 const MAX_IMAGE_MB = 40;
 const FONT_NAMES = ['frank', 'bellefair', 'assistant', 'playpen'];
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -79,9 +80,9 @@ function textHtml(it, cls) {
 }
 // a photo stuck in the book like a polaroid: its side, angle and height change from blessing to blessing
 function hashOf(s) { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
-function polaHtml(it, w, alone) {
+function polaHtml(it, w, alone, forceSide) {
   const h = hashOf(it.id || it.m);
-  const side = h % 2 ? 'L' : 'R';
+  const side = forceSide || (h % 2 ? 'L' : 'R');
   const deg = ((h >>> 3) % 9) - 4 || (h % 2 ? 3 : -3); // -4..4, never straight
   const drop = alone ? 0 : (h >>> 7) % 3 * 10;          // 0, 10 or 20px lower
   const local = mediaCache()[it.m];
@@ -99,6 +100,14 @@ function mediaHtml(it, w, cls = '') {
   return '<div class="media ' + cls + '">' + img + (it.mt === 'video' ? '<span class="play" aria-hidden="true"><svg><use href="#i-play"/></svg></span>' : '') + '</div>';
 }
 
+// on a page with two photos, the second polaroid sits on the other side from the first
+function sideFor(s) {
+  if (s % 2 === 0) return '';
+  const first = bySlot.get(s - 1);
+  if (!first || first.cont || !first.m || !first.t) return '';
+  return hashOf(first.id || first.m) % 2 ? 'R' : 'L';
+}
+
 function slotHtml(s, full) {
   const it = bySlot.get(s);
   if (it && it.cont) return '';
@@ -110,7 +119,7 @@ function slotHtml(s, full) {
   const own = it.g && it.g === meId();
   return '<div role="button" tabindex="0" class="slot filled' + (full ? ' full' : '') + '" data-s="' + s + '" data-open="' + esc(it.id) + '" aria-label="ברכה מאת ' + esc(it.n) + ', לקריאה">' +
     (own ? '<span class="mine">שלך</span>' : '') +
-    (it.t ? '<div class="txt">' + (it.m ? polaHtml(it, 500) : '') + textHtml(it, 'lines') + '</div>' : (it.m ? '<div class="txt only">' + polaHtml(it, 700, true) + '</div>' : '')) +
+    (it.t ? '<div class="txt">' + (it.m ? polaHtml(it, 500, false, sideFor(s)) : '') + textHtml(it, 'lines') + '</div>' : (it.m ? '<div class="txt only">' + polaHtml(it, 700, true) + '</div>' : '')) +
     '<span class="sig">— ' + esc(it.n) + '</span></div>';
 }
 
@@ -242,6 +251,7 @@ async function loadBook() {
     if (!loaded) toast(err.message, 'err');
     return;
   }
+  setVideoKey(r.vk);
   const before = JSON.stringify(data.items);
   setData(r);
   const first = !loaded;
@@ -331,7 +341,7 @@ function applyFont(f) {
 }
 function currentFont() { return curFont; }
 
-function saveDraft() { const v = edValue(); store.set('blessDraft', { text: v.text, font: v.font, sig: $('#blessSig').value }); }
+function saveDraft() { if (editId) return; const v = edValue(); store.set('blessDraft', { text: v.text, font: v.font, sig: $('#blessSig').value }); }
 
 function countChars() {
   const t = edValue().text;
@@ -354,8 +364,43 @@ function clearMedia() {
   countChars();
 }
 
+// editing a blessing of mine: the same window, filled with what I wrote
+let editId = '';
+function composeMode(edit) {
+  $('#blessTitle').textContent = edit ? 'עריכת הברכה שלכם' : 'ברכה לנועם ומוריאל';
+  $('#blessGo').textContent = edit ? 'שמירת השינויים' : 'הוספה לספר';
+}
+function openEdit(id) {
+  const it = data.items.find(x => x.id === id);
+  if (!it || it.g !== meId()) return;
+  $('#bview').classList.add('hidden');
+  $('#bviewBody').innerHTML = '';
+  editId = id;
+  composeMode(true);
+  clearMedia();
+  pending.slot = it.s;
+  lastRange = null;
+  edSet(it.t || '', it.f || 'frank');
+  $('#blessSig').value = it.n || '';
+  if (it.m) {
+    Object.assign(pending, { fileId: it.m, kind: it.mt || 'image', local: mediaCache()[it.m] || '' });
+    const src = pending.local || driveImg(it.m, 700);
+    $('#blessMedia').innerHTML = '<div class="mprev"><img src="' + esc(src) + '" alt="' + (it.mt === 'video' ? 'הסרטון' : 'התמונה') + ' שבברכה" referrerpolicy="no-referrer">' +
+      (it.mt === 'video' ? '<span class="play" aria-hidden="true"><svg><use href="#i-play"/></svg></span>' : '') +
+      '<button type="button" class="rm" data-rm="1" aria-label="הסרה">×</button></div>';
+    $('#blessMedia').classList.remove('hidden');
+    $('#blessPick').classList.add('hidden');
+  }
+  countChars();
+  $('#blessBar').classList.add('hidden');
+  $('#bless').classList.remove('hidden');
+  setTimeout(() => ed().focus(), 80);
+}
+
 function openCompose(slot) {
   if (!hooks.needGuest(() => openCompose(slot))) return;
+  editId = '';
+  composeMode(false);
   if (mine().length >= data.mine) { toast('אפשר לכתוב עד ' + data.mine + ' ברכות מאותו טלפון', 'err'); return; }
   pending.slot = slot;
   const d = store.get('blessDraft', null) || {};
@@ -370,6 +415,7 @@ function openCompose(slot) {
 
 function closeCompose() {
   if (sending) return;
+  if (editId) { editId = ''; clearMedia(); composeMode(false); $('#bless').classList.add('hidden'); return; }
   saveDraft();
   $('#bless').classList.add('hidden');
 }
@@ -438,7 +484,7 @@ async function send(e) {
   const font = v.font;
   if (text.length > data.max) { toast('הברכה ארוכה מדי (' + text.length + '/' + data.max + ')', 'err'); return; }
   const signature = $('#blessSig').value.trim() || (guest() || {}).name || '';
-  if (!text && !pending.file) { toast('כתבו ברכה או צרפו תמונה', 'err'); $('#blessText').focus(); return; }
+  if (!text && !pending.file && !pending.fileId) { toast('כתבו ברכה או צרפו תמונה', 'err'); $('#blessText').focus(); return; }
   if (!hooks.needGuest()) return;
   sending = true;
   saveDraft();
@@ -454,6 +500,22 @@ async function send(e) {
       await sleep(900);
       pending.fileId = r.fileId;
       cacheMedia(r.fileId, pending.local);
+    }
+    if (editId) {
+      btn.textContent = 'שומר…';
+      const out = await api('rebless', { ...creds(), id: editId, text, font, signature, fileId: pending.fileId || '' }, { retries: 2 });
+      const it = data.items.find(x => x.id === editId);
+      if (it) Object.assign(it, { n: signature, t: text.slice(0, data.max), f: font, m: pending.fileId || '', mt: pending.fileId ? pending.kind : '' });
+      setData(data);
+      render();
+      sending = false;
+      editId = '';
+      clearMedia();
+      $('#bless').classList.add('hidden');
+      toast('הברכה עודכנה ❤️', 'ok');
+      turn(pageOfSlot(out.slot), () => glow(out.slot));
+      setTimeout(loadBook, 1500);
+      return;
     }
     btn.textContent = 'מוסיף לספר…';
     const long = isLong(text, pending.fileId);
@@ -478,7 +540,7 @@ async function send(e) {
     if (err.code === 'too_many_blessings') { sending = false; $('#bless').classList.add('hidden'); }
   } finally {
     sending = false;
-    btn.disabled = false; btn.textContent = 'הוספה לספר';
+    btn.disabled = false; composeMode(!!editId);
     $('#blessCancel').disabled = false;
     $('#blessBar').classList.add('hidden');
   }
@@ -504,7 +566,7 @@ function openView(id) {
   $('#bviewBody').innerHTML = media +
     (it.t ? textHtml(it, 'full') : '') +
     '<p class="vsig">— ' + esc(it.n) + '</p><p class="vwhen muted small">' + esc(time(it.at)) + ' · עמוד ' + pageOfSlot(it.s) + '</p>' +
-    '<div class="btnrow">' + (own ? '<button type="button" class="btn" data-del="' + esc(it.id) + '">מחיקת הברכה</button>' : '') +
+    '<div class="btnrow">' + (own ? '<button type="button" class="btn" data-edit="' + esc(it.id) + '">עריכה</button><button type="button" class="btn" data-del="' + esc(it.id) + '">מחיקה</button>' : '') +
     '<button type="button" class="btn primary" data-close="1">סגירה</button></div>' +
     (it.mt === 'video' ? '<p class="vnote muted small">אם הסרטון לא מתנגן, Google עוד מכין אותו. נסו שוב בעוד כמה דקות.</p>' : '');
   $('#bview').classList.remove('hidden');
@@ -625,15 +687,15 @@ export function initBook(h) {
     if (e.target.id === 'bview' || e.target.closest('[data-close]')) { closeView(); return; }
     const d = e.target.closest('[data-del]');
     if (d) { del(d); return; }
+    const ed1 = e.target.closest('[data-edit]');
+    if (ed1) { openEdit(ed1.dataset.edit); return; }
     const p = e.target.closest('[data-play]');
     if (p) {
       if (DEMO) { toast('בהדגמה אין סרטונים אמיתיים'); return; }
-      const f = document.createElement('iframe');
-      f.src = 'https://drive.google.com/file/d/' + encodeURIComponent(p.dataset.play) + '/preview';
-      f.allow = 'autoplay; fullscreen';
-      f.setAttribute('allowfullscreen', '');
-      f.title = 'סרטון מהברכה';
-      p.replaceWith(f);
+      const host = document.createElement('div');
+      host.className = 'vhost';
+      p.replaceWith(host);
+      mountVideo(host, { id: p.dataset.play, poster: (p.querySelector('img') || {}).src || '', label: 'סרטון מהברכה' });
     }
   });
 }

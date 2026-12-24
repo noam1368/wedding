@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=Frank+Ruhl+Libre:wght@500;700;900&family=Bellefair&family=Playpen+Sans+Hebrew:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=8384ea4d">
-<link rel="stylesheet" href="assets/book.css?v=8384ea4d">
+<link rel="stylesheet" href="assets/style.css?v=60c57c05">
+<link rel="stylesheet" href="assets/book.css?v=60c57c05">
 <style>
   .hero { position: relative; color: var(--ink); text-align: center; padding: calc(16px + env(safe-area-inset-top)) 16px 22px; overflow: hidden; }
   /* branches and blossoms behind the whole page, staying in place while it scrolls */
@@ -156,7 +156,7 @@
   .galview .gbody { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; padding: 56px 10px; }
   .galview .gbody img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; }
   .galview .gbody iframe { width: min(100%, 720px); aspect-ratio: 9 / 16; max-height: 100%; border: 0; border-radius: 8px; background: #000; }
-  .galview button { position: absolute; border: 0; background: rgba(255, 255, 255, .14); color: #fff; border-radius: 50%; width: 46px; height: 46px; font-size: 26px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+  .galview > button { position: absolute; border: 0; background: rgba(255, 255, 255, .14); color: #fff; border-radius: 50%; width: 46px; height: 46px; font-size: 26px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
   .gclose { top: calc(10px + env(safe-area-inset-top)); left: 12px; font-size: 20px !important; }
   .gnav { top: 50%; transform: translateY(-50%); font-size: 34px !important; }
   .gprev { right: 10px; } .gnext { left: 10px; }
@@ -343,7 +343,7 @@
       <button type="button" id="blessPick" class="btn block"><svg><use href="#i-photo"/></svg> צירוף תמונה או סרטון</button>
       <input id="blessFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/*" class="sr" tabindex="-1" aria-hidden="true">
       <div id="blessMedia" class="hidden"></div>
-      <p class="muted small" id="blessMediaNote">לא חובה. סרטון של עד 30 שניות.</p>
+      <p class="muted small" id="blessMediaNote">לא חובה. סרטון של עד דקה.</p>
     </div>
     <div class="hidden blessring" id="blessBar"></div>
     <div class="btnrow">
@@ -397,6 +397,6 @@
   </form>
 </div>
 
-<script type="module" src="assets/guest.js?v=8384ea4d"></script>
+<script type="module" src="assets/guest.js?v=60c57c05"></script>
 </body>
 </html>

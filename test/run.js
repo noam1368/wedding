@@ -156,6 +156,18 @@ test('resetAll: empty tables, uploads go to the trash, print files stay, phones 
   assert.strictEqual(w.ok({ action: 'songs' }).songs.length, 0);
   assert.strictEqual(vm.runInContext("rows('photos').length", w.ctx), 0);
 });
+test('book: a guest edits only their own blessing', () => {
+  const w = world();
+  const a = w.ok({ action: 'register', name: 'דנה', phone: '0521111111' });
+  const b = w.ok({ action: 'register', name: 'יוסי', phone: '0522222222' });
+  const A = { guestId: a.guestId, token: a.token }, B = { guestId: b.guestId, token: b.token };
+  const r = w.ok({ action: 'bless', ...A, slot: 0, text: 'מזל טוב', font: 'frank' });
+  w.ok({ action: 'rebless', ...A, id: r.id, text: 'מזל טוב!!\nאוהבים', font: 'playpen,frank', signature: 'דנה ויוסי' });
+  const it = w.ok({ action: 'book' }).items.find(x => x.id === r.id);
+  assert.strictEqual(it.t, 'מזל טוב!!\nאוהבים'); assert.strictEqual(it.f, 'playpen,frank'); assert.strictEqual(it.n, 'דנה ויוסי'); assert.strictEqual(it.s, 0);
+  w.err({ action: 'rebless', ...B, id: r.id, text: 'שלי עכשיו' }, 'no_blessing');
+  w.err({ action: 'rebless', ...A, id: r.id, text: '' }, 'empty');
+});
 test('book: a long blessing takes a whole free page', () => {
   const w = world();
   const g = [1, 2, 3].map(i => w.ok({ action: 'register', name: 'אורח ' + i, phone: '052100000' + i }));
@@ -464,7 +476,7 @@ test('blessing book: places, conflicts, media sharing, limits, hide and delete',
   const vf = w.ctx.GasMock.completeSession(v.sessionUrl);
   w.ok({ action: 'finishUpload', ...B, uploadId: v.uploadId, fileId: vf.id });
   w.err({ action: 'startUpload', ...B, kind: 'magnet', name: 'a.mov', size: 10, mime: 'video/quicktime' }, 'bad_type'); // a magnet is always a photo
-  w.err({ action: 'startUpload', ...B, kind: 'blessing', name: 'a.mov', size: 151 * 1048576, mime: 'video/quicktime' }, 'bad_size');
+  w.err({ action: 'startUpload', ...B, kind: 'blessing', name: 'a.mov', size: 201 * 1048576, mime: 'video/quicktime' }, 'bad_size');
   w.err({ action: 'startUpload', ...B, kind: 'blessing', name: 'a.jpg', size: 41 * 1048576, mime: 'image/jpeg' }, 'bad_size');
   // 3 per phone (B already has 2)
   const r4 = w.ok({ action: 'bless', ...B, slot: 10, text: 'סרטון', fileId: vf.id });

@@ -1,8 +1,9 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
   ringHtml, setRing, sleep, DEMO, readNow,
-} from './core.js?v=8384ea4d';
-import { initBook, enterBook, videoInfo } from './book.js?v=8384ea4d';
+} from './core.js?v=60c57c05';
+import { mountVideo, setVideoKey } from './player.js?v=60c57c05';
+import { initBook, enterBook, videoInfo } from './book.js?v=60c57c05';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לאלבום', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
@@ -379,6 +380,7 @@ const galImg = (id, w) => (store.get('galDemo', {})[id]) || 'https://drive.googl
 async function loadGallery() {
   try {
     const r = await api('gallery', {}, { retries: 1 });
+    setVideoKey(r.vk);
     const same = r.items.length === gal.length && r.items.every((x, i) => x.id === gal[i].id);
     gal = r.items;
     if (!same || !$('#galGrid button')) renderGallery();
@@ -393,9 +395,8 @@ function showGal(i) {
   if (!gal.length) return;
   galAt = (i + gal.length) % gal.length;
   const x = gal[galAt];
-  $('#galBody').innerHTML = x.v
-    ? '<iframe src="https://drive.google.com/file/d/' + encodeURIComponent(x.f) + '/preview" allow="autoplay; fullscreen" title="סרטון"></iframe>'
-    : '<img alt="" src="' + galImg(x.f, 1600) + '">';
+  if (x.v && !DEMO) mountVideo($('#galBody'), { id: x.f, poster: galImg(x.f, 800), label: 'סרטון מהגלריה' });
+  else $('#galBody').innerHTML = '<img alt="" src="' + galImg(x.f, 1600) + '">';
   $('#galCount').textContent = (galAt + 1) + ' / ' + gal.length;
   $('#galView').classList.remove('hidden');
 }
@@ -413,7 +414,7 @@ document.addEventListener('keydown', e => {
 });
 // swipe in the viewer: to the left for the next one (a Hebrew page turns the other way, but photos follow the arrows)
 let gx = null;
-$('#galView').addEventListener('touchstart', e => { gx = e.touches[0].clientX; }, { passive: true });
+$('#galView').addEventListener('touchstart', e => { gx = e.target.closest('.vp-ui') ? null : e.touches[0].clientX; }, { passive: true });
 $('#galView').addEventListener('touchend', e => {
   if (gx === null) return;
   const dx = e.changedTouches[0].clientX - gx; gx = null;
