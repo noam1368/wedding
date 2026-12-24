@@ -128,7 +128,6 @@
 .booknav .goldbtn { margin: 0; padding: 8px 14px; font-size: 16px; flex: 0 1 auto; white-space: nowrap; }
 .booknav .navbtn { padding: 6px 12px; flex: none; }
 .bookpos { text-align: center; margin: 8px 0 0; }
-.bookintro { margin-bottom: 14px; }
 /* the green ribbon: its part hanging out of the book leads to the guest's own blessing */
 .ribbonhit { position: absolute; right: 22px; bottom: -30px; width: 36px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .wide .ribbonhit { right: auto; left: calc(50% - 18px); }
@@ -253,3 +252,14 @@
 .pola.alone img { flex: 1; min-height: 0; width: auto; height: 100%; aspect-ratio: 1; max-height: 240px; }
 .slot.full .pola { width: 46%; max-width: 230px; }
 .wide .pola { width: 40%; }
+
+/* '<' between the two blessings: turns to the next page */
+.pgnext {
+  position: absolute; z-index: 3; top: 50%; left: -18px; transform: translateY(-50%);
+  width: 18px; height: 50px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer;
+  color: #9a6a3a; -webkit-tap-highlight-color: transparent;
+}
+.pgnext svg { width: 11px; height: 36px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round;
+  filter: drop-shadow(0 0 2px rgba(255, 252, 244, .95)); }
+.pgnext:active svg { transform: translateX(-3px); }
+.wide .pgnext { top: auto; bottom: -10px; left: 50%; transform: translateX(-50%); }
