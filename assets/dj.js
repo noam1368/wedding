@@ -1,5 +1,5 @@
-import { $, esc, api, toast, every, time, keyFromHash, demoBar, normText, setupInfo } from './core.js?v=e3286d94';
-import { setupTour, loop } from './tour.js?v=e3286d94';
+import { $, esc, api, toast, every, time, keyFromHash, demoBar, normText, setupInfo } from './core.js?v=48d4b488';
+import { setupTour, loop } from './tour.js?v=48d4b488';
 
 const key = keyFromHash();
 setupInfo();

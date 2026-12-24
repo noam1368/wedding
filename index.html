@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=Frank+Ruhl+Libre:wght@500;700;900&family=Bellefair&family=Playpen+Sans+Hebrew:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=e3286d94">
-<link rel="stylesheet" href="assets/book.css?v=e3286d94">
+<link rel="stylesheet" href="assets/style.css?v=48d4b488">
+<link rel="stylesheet" href="assets/book.css?v=48d4b488">
 <style>
   .hero { position: relative; color: var(--ink); text-align: center; padding: calc(16px + env(safe-area-inset-top)) 16px 22px; overflow: hidden; }
   /* branches and blossoms behind the whole page, staying in place while it scrolls */
@@ -311,13 +311,15 @@
   <section id="v-book" class="view hidden">
     <div class="bookwrap">
       <div class="booktools">
-        <button type="button" id="bookMine" class="btn small hidden">הברכה שלי</button>
         <span id="bookCount" class="muted small"></span>
       </div>
       <div id="bookStage" class="bookstage" aria-live="polite" aria-roledescription="ספר"><div class="rtlbook"><div id="bookFlip"></div></div><button type="button" id="bookRibbon" class="ribbonhit" aria-label="לברכה שלי"></button></div>
       <div class="booknav">
         <button type="button" id="bookPrev" class="navbtn" aria-label="העמוד הקודם"><svg class="flip"><use href="#i-chev"/></svg><span>הקודם</span></button>
-        <button type="button" id="bookFree" class="btn goldbtn">למקום הפנוי הבא</button>
+        <div class="bookmid">
+          <button type="button" id="bookFree" class="btn goldbtn">למקום הפנוי הבא</button>
+          <button type="button" id="bookMine" class="btn small hidden">הברכה שלי</button>
+        </div>
         <button type="button" id="bookNext" class="navbtn" aria-label="העמוד הבא"><span>הבא</span><svg><use href="#i-chev"/></svg></button>
       </div>
       <p id="bookPos" class="small muted bookpos"></p>
@@ -398,6 +400,6 @@
   </form>
 </div>
 
-<script type="module" src="assets/guest.js?v=e3286d94"></script>
+<script type="module" src="assets/guest.js?v=48d4b488"></script>
 </body>
 </html>
