@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=Frank+Ruhl+Libre:wght@500;700;900&family=Bellefair&family=Playpen+Sans+Hebrew:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=68af2f7d">
-<link rel="stylesheet" href="assets/book.css?v=68af2f7d">
+<link rel="stylesheet" href="assets/style.css?v=cba2d4b0">
+<link rel="stylesheet" href="assets/book.css?v=cba2d4b0">
 <style>
   .hero { position: relative; color: var(--ink); text-align: center; padding: calc(16px + env(safe-area-inset-top)) 16px 22px; overflow: hidden; }
   /* branches and blossoms behind the whole page, staying in place while it scrolls */
@@ -246,7 +246,7 @@
   <section id="v-photos" class="view hidden">
     <div class="wrap stack">
       <div class="card intro">
-        <p>צילמתם אותנו או רוצים לשתף אותנו ברגעים שלכם מהערב? שלחו לנו דחוף!</p>
+        <p>צילמתם אותנו או רוצים לשתף אותנו ברגעים שלכם מהערב? שלחו לנו!</p>
         <p class="muted small">השאירו את הדף פתוח עד שהכול נשלח.</p>
         <p class="muted small" id="videoNote"></p>
       </div>
@@ -326,17 +326,16 @@
 <div id="bless" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="blessTitle">
   <form class="panel blesspanel" id="blessForm" autocomplete="off">
     <h2 id="blessTitle">ברכה לנועם ומוריאל</h2>
-    <p class="muted small" id="blessWhere"></p>
-    <fieldset class="fonts">
-      <legend>באיזה כתב?</legend>
-      <label class="fontopt"><input type="radio" name="bfont" value="frank" checked><span class="f-frank">מזל טוב!</span><small>קלאסי</small></label>
-      <label class="fontopt"><input type="radio" name="bfont" value="bellefair"><span class="f-bellefair">מזל טוב!</span><small>עדין</small></label>
-      <label class="fontopt"><input type="radio" name="bfont" value="assistant"><span class="f-assistant">מזל טוב!</span><small>נקי</small></label>
-      <label class="fontopt"><input type="radio" name="bfont" value="playpen"><span class="f-playpen">מזל טוב!</span><small>כתב יד</small></label>
-    </fieldset>
-    <label class="field"><span>הברכה</span>
-      <textarea id="blessText" class="f-frank" rows="6" maxlength="1000" dir="auto" placeholder="כתבו כאן את הברכה שלכם…"></textarea>
-    </label>
+    <div class="fonts" role="radiogroup" aria-labelledby="fontsLabel">
+      <span id="fontsLabel" class="fontslabel">באיזה כתב?</span>
+      <label class="fontopt"><input type="radio" name="bfont" value="frank" checked><span class="f-frank">מזל טוב</span><small>קלאסי</small></label>
+      <label class="fontopt"><input type="radio" name="bfont" value="bellefair"><span class="f-bellefair">מזל טוב</span><small>עדין</small></label>
+      <label class="fontopt"><input type="radio" name="bfont" value="assistant"><span class="f-assistant">מזל טוב</span><small>נקי</small></label>
+      <label class="fontopt"><input type="radio" name="bfont" value="playpen"><span class="f-playpen">מזל טוב</span><small>כתב יד</small></label>
+    </div>
+    <div class="field"><span id="blessLabel">הברכה</span>
+      <div id="blessText" class="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="blessLabel" dir="rtl" spellcheck="true" data-ph="כתבו כאן את הברכה שלכם…"></div>
+    </div>
     <p class="count muted small" id="blessCount">0/1000</p>
     <label class="field"><span>חתימה</span><input id="blessSig" type="text" maxlength="40" placeholder="למשל: דנה ויוסי"></label>
     <div class="media-pick">
@@ -397,6 +396,6 @@
   </form>
 </div>
 
-<script type="module" src="assets/guest.js?v=68af2f7d"></script>
+<script type="module" src="assets/guest.js?v=cba2d4b0"></script>
 </body>
 </html>

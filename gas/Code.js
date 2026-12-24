@@ -9,7 +9,7 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-24.3';
+const VERSION = '2026-12-24.4';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
@@ -873,7 +873,9 @@ function bless(p) {
   const g = auth(p);
   const text = cleanText(p.text, CFG.MAX_BLESSING_CHARS);
   const signature = clean(p.signature, 40) || g.name;
-  const font = FONTS.indexOf(p.font) >= 0 ? p.font : FONTS[0];
+  // a font for each line ("frank,playpen,..."), or one font for all of it
+  const fl = String(p.font || '').split(',').slice(0, 300).map(f => (FONTS.indexOf(f) >= 0 ? f : FONTS[0]));
+  const font = fl.length && fl.every(f => f === fl[0]) ? fl[0] : fl.join(',');
   let slot = Math.floor(Number(p.slot));
   if (!(slot >= 0 && slot < CFG.BOOK_SLOTS)) slot = -1;
   let fileId = '';

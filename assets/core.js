@@ -1,5 +1,5 @@
 // Shared code for all the pages: talking to the script, demo mode, uploads, small UI helpers.
-import { CONFIG } from './config.js?v=68af2f7d';
+import { CONFIG } from './config.js?v=cba2d4b0';
 
 export { CONFIG };
 export const DEMO = !CONFIG.API || new URLSearchParams(location.search).has('demo');
@@ -61,8 +61,8 @@ function demoPost(p) { return JSON.parse(doPost({ postData: { contents: JSON.str
 export function demo() {
   if (!demoReady) {
     demoReady = (async () => {
-      await loadScript(ROOT + 'gas/mock.js?v=68af2f7d');
-      await loadScript(ROOT + 'gas/Code.js?v=68af2f7d');
+      await loadScript(ROOT + 'gas/mock.js?v=cba2d4b0');
+      await loadScript(ROOT + 'gas/Code.js?v=cba2d4b0');
       let saved = null;
       try { saved = JSON.parse(localStorage.getItem('w_demo_world') || 'null'); } catch { /* */ }
       // new sample content (like the blessing book): start the demo over, once

@@ -1,8 +1,8 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
   ringHtml, setRing, sleep, DEMO,
-} from './core.js?v=68af2f7d';
-import { initBook, enterBook, videoInfo } from './book.js?v=68af2f7d';
+} from './core.js?v=cba2d4b0';
+import { initBook, enterBook, videoInfo } from './book.js?v=cba2d4b0';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לאלבום', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };

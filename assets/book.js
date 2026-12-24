@@ -1,7 +1,7 @@
 // The blessing book on the guest page: everyone reads everyone's blessings, page by page,
 // and writes theirs in a free place. Two places on each page. Photos and videos are kept in Drive.
-import { PageFlip } from './vendor/page-flip.module.js?v=68af2f7d';
-import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep } from './core.js?v=68af2f7d';
+import { PageFlip } from './vendor/page-flip.module.js?v=cba2d4b0';
+import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep } from './core.js?v=cba2d4b0';
 
 const PER_PAGE = 2;
 // the shape of the book: wide (landscape, the two places side by side) or tall (portrait, one above the other)
@@ -69,6 +69,28 @@ const mine = () => data.items.filter(it => it.g && it.g === meId()).sort((a, b) 
 
 // ---- drawing the pages ---------------------------------------------------------
 
+// the text of a blessing, line by line: each line has its own font ("frank,frank,playpen"; one name = all lines)
+function linesOf(t, f) {
+  const fs = String(f || '').split(',');
+  return String(t || '').split('\n').map((x, i) => ({ t: x, f: fontOk(fs[Math.min(i, fs.length - 1)]) }));
+}
+function textHtml(it, cls) {
+  return '<p class="' + cls + '" dir="auto">' + linesOf(it.t, it.f).map(l => '<span class="ln f-' + l.f + '">' + (l.t ? esc(l.t) : '&nbsp;') + '</span>').join('') + '</p>';
+}
+// a photo stuck in the book like a polaroid: its side, angle and height change from blessing to blessing
+function hashOf(s) { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
+function polaHtml(it, w, alone) {
+  const h = hashOf(it.id || it.m);
+  const side = h % 2 ? 'L' : 'R';
+  const deg = ((h >>> 3) % 9) - 4 || (h % 2 ? 3 : -3); // -4..4, never straight
+  const drop = alone ? 0 : (h >>> 7) % 3 * 10;          // 0, 10 or 20px lower
+  const local = mediaCache()[it.m];
+  const src = local || driveImg(it.m, w);
+  return '<span class="pola ' + side + (alone ? ' alone' : '') + '" style="--r:' + deg + 'deg;--drop:' + drop + 'px">' +
+    '<img class="dimg" data-id="' + esc(it.m) + '" data-w="' + w + '" src="' + esc(src) + '" alt="' + (it.mt === 'video' ? 'סרטון' : 'תמונה') + ' מהברכה של ' + esc(it.n) + '" loading="lazy" referrerpolicy="no-referrer">' +
+    (it.mt === 'video' ? '<span class="play" aria-hidden="true"><svg><use href="#i-play"/></svg></span>' : '') + '</span>';
+}
+
 function mediaHtml(it, w, cls = '') {
   const local = mediaCache()[it.m];
   const src = local || driveImg(it.m, w);
@@ -88,8 +110,7 @@ function slotHtml(s, full) {
   const own = it.g && it.g === meId();
   return '<div role="button" tabindex="0" class="slot filled' + (full ? ' full' : '') + '" data-s="' + s + '" data-open="' + esc(it.id) + '" aria-label="ברכה מאת ' + esc(it.n) + ', לקריאה">' +
     (own ? '<span class="mine">שלך</span>' : '') +
-    (it.m ? mediaHtml(it, 700, it.t ? '' : 'tall') : '') +
-    (it.t ? '<p class="txt f-' + fontOk(it.f) + '" dir="auto">' + esc(it.t) + '</p>' : '') +
+    (it.t ? '<div class="txt">' + (it.m ? polaHtml(it, 500) : '') + textHtml(it, 'lines') + '</div>' : (it.m ? '<div class="txt only">' + polaHtml(it, 700, true) + '</div>' : '')) +
     '<span class="sig">— ' + esc(it.n) + '</span></div>';
 }
 
@@ -231,18 +252,89 @@ async function loadBook() {
 
 // ---- writing a blessing ----------------------------------------------------------
 
-function currentFont() { return ($('input[name=bfont]:checked') || {}).value || 'frank'; }
+// The editor: every line is a <div data-f> in its own font. A font button changes the line(s) the guest is on,
+// and a new line goes on in the font of the line before it (the browser copies the div).
+let curFont = 'frank';
+let lastRange = null;
+const ed = () => $('#blessText');
 
-function setFont(f) {
-  f = fontOk(f);
+function showFont(f) {
   document.querySelectorAll('input[name=bfont]').forEach(i => { i.checked = i.value === f; i.closest('.fontopt').classList.toggle('on', i.checked); });
-  $('#blessText').className = 'f-' + f;
 }
+function lineDiv(t, f) {
+  const d = document.createElement('div');
+  d.dataset.f = f; d.className = 'f-' + f;
+  if (t) d.textContent = t; else d.appendChild(document.createElement('br'));
+  return d;
+}
+function edLines() {
+  const out = [];
+  ed().childNodes.forEach(n => {
+    if (n.nodeType === 3) { if (n.textContent) out.push({ t: n.textContent, f: curFont }); return; }
+    if (n.nodeName === 'BR') { out.push({ t: '', f: curFont }); return; }
+    if (n.nodeType !== 1) return;
+    const f = fontOk(n.dataset.f);
+    String(n.innerText || '').replace(/\n$/, '').split('\n').forEach(t => out.push({ t, f }));
+  });
+  while (out.length && !out[out.length - 1].t.trim()) out.pop();
+  while (out.length && !out[0].t.trim()) out.shift();
+  return out;
+}
+function edValue() {
+  const ls = edLines();
+  const text = ls.map(l => l.t.replace(/\s+$/, '')).join('\n');
+  const fs = ls.map(l => l.f);
+  const font = fs.length && fs.every(f => f === fs[0]) ? fs[0] : fs.join(',') || curFont;
+  return { text, font };
+}
+function edSet(text, font) {
+  const el = ed();
+  el.innerHTML = '';
+  const ls = text ? linesOf(text, font) : [];
+  ls.forEach(l => el.appendChild(lineDiv(l.t, l.f)));
+  curFont = ls.length ? ls[ls.length - 1].f : fontOk(font);
+  showFont(curFont);
+  el.classList.toggle('empty', !text);
+}
+// typing must always land inside a line div
+function edEnsure() {
+  const el = ed();
+  if (!el.querySelector('div')) {
+    const keep = el.textContent;
+    el.innerHTML = '';
+    const d = lineDiv(keep, curFont);
+    el.appendChild(d);
+    const r = document.createRange(); r.selectNodeContents(d); r.collapse(false);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  }
+  [...el.childNodes].forEach(n => { if (n.nodeType === 1 && n.nodeName === 'DIV' && !n.dataset.f) { n.dataset.f = curFont; n.className = 'f-' + curFont; } });
+}
+function lineAtCaret() {
+  const s = getSelection();
+  if (!s.rangeCount) return null;
+  let n = s.anchorNode;
+  while (n && n.parentNode !== ed()) n = n.parentNode;
+  return n && n.nodeType === 1 ? n : null;
+}
+function applyFont(f) {
+  f = fontOk(f);
+  curFont = f;
+  const el = ed();
+  const lines = [...el.children];
+  let targets = lastRange ? lines.filter(d => lastRange.intersectsNode(d)) : [];
+  if (!targets.length && !lastRange) targets = lines; // chose a font before writing: all of it
+  targets.forEach(d => { d.dataset.f = f; d.className = 'f-' + f; });
+  showFont(f);
+  if (lastRange) { el.focus({ preventScroll: true }); const s = getSelection(); s.removeAllRanges(); s.addRange(lastRange); }
+  saveDraft();
+}
+function currentFont() { return curFont; }
 
-function saveDraft() { store.set('blessDraft', { text: $('#blessText').value, font: currentFont(), sig: $('#blessSig').value }); }
+function saveDraft() { const v = edValue(); store.set('blessDraft', { text: v.text, font: v.font, sig: $('#blessSig').value }); }
 
 function countChars() {
-  const t = $('#blessText').value;
+  const t = edValue().text;
+  ed().classList.toggle('empty', !ed().textContent.trim() && !ed().querySelector('div + div'));
   $('#blessCount').textContent = (isLong(t.trim(), pending.file) ? 'ברכה ארוכה: היא תקבל עמוד שלם בספר · ' : '') + t.length + '/' + data.max;
 }
 // a whole free page for a long blessing, from the page the guest chose onwards
@@ -266,14 +358,13 @@ function openCompose(slot) {
   if (mine().length >= data.mine) { toast('אפשר לכתוב עד ' + data.mine + ' ברכות מאותו טלפון', 'err'); return; }
   pending.slot = slot;
   const d = store.get('blessDraft', null) || {};
-  $('#blessText').value = d.text || '';
+  lastRange = null;
+  edSet(d.text || '', d.font || 'frank');
   $('#blessSig').value = d.sig || (guest() || {}).name || '';
-  setFont(d.font || 'frank');
   countChars();
-  $('#blessWhere').textContent = 'הברכה תיכנס למקום הפנוי בעמוד ' + pageOfSlot(slot) + '.';
   $('#blessBar').classList.add('hidden');
   $('#bless').classList.remove('hidden');
-  setTimeout(() => $('#blessText').focus(), 80);
+  setTimeout(() => ed().focus(), 80);
 }
 
 function closeCompose() {
@@ -339,8 +430,10 @@ async function pickMedia(file) {
 async function send(e) {
   e.preventDefault();
   if (sending) return;
-  const text = $('#blessText').value.trim();
-  const font = currentFont();
+  const v = edValue();
+  const text = v.text.trim();
+  const font = v.font;
+  if (text.length > data.max) { toast('הברכה ארוכה מדי (' + text.length + '/' + data.max + ')', 'err'); return; }
   const signature = $('#blessSig').value.trim() || (guest() || {}).name || '';
   if (!text && !pending.file) { toast('כתבו ברכה או צרפו תמונה', 'err'); $('#blessText').focus(); return; }
   if (!hooks.needGuest()) return;
@@ -406,7 +499,7 @@ function openView(id) {
       '" alt="תמונה מהברכה של ' + esc(it.n) + '" referrerpolicy="no-referrer"></div>';
   }
   $('#bviewBody').innerHTML = media +
-    (it.t ? '<p class="full f-' + fontOk(it.f) + '" dir="auto">' + esc(it.t) + '</p>' : '') +
+    (it.t ? textHtml(it, 'full') : '') +
     '<p class="vsig">— ' + esc(it.n) + '</p><p class="vwhen muted small">' + esc(time(it.at)) + ' · עמוד ' + pageOfSlot(it.s) + '</p>' +
     '<div class="btnrow">' + (own ? '<button type="button" class="btn" data-del="' + esc(it.id) + '">מחיקת הברכה</button>' : '') +
     '<button type="button" class="btn primary" data-close="1">סגירה</button></div>' +
@@ -494,8 +587,28 @@ export function initBook(h) {
     if (e.target.id === 'bless') closeCompose();
     if (e.target.closest('[data-rm]')) clearMedia();
   });
-  document.querySelectorAll('input[name=bfont]').forEach(i => i.addEventListener('change', () => { setFont(i.value); saveDraft(); }));
-  $('#blessText').addEventListener('input', () => { countChars(); saveDraft(); });
+  document.querySelectorAll('input[name=bfont]').forEach(i => i.addEventListener('change', () => applyFont(i.value)));
+  // a tap on a font keeps the keyboard and the place in the text
+  document.querySelectorAll('.fontopt').forEach(l => l.addEventListener('mousedown', e => e.preventDefault()));
+  try { document.execCommand('defaultParagraphSeparator', false, 'div'); } catch { /* */ }
+  const el = ed();
+  el.addEventListener('focus', () => { edEnsure(); });
+  el.addEventListener('input', () => { edEnsure(); countChars(); saveDraft(); });
+  el.addEventListener('beforeinput', e => {
+    if (/^insert/.test(e.inputType) && e.inputType !== 'insertParagraph' && edValue().text.length >= data.max) e.preventDefault();
+  });
+  el.addEventListener('paste', e => { // plain text only
+    e.preventDefault();
+    const t = (e.clipboardData || window.clipboardData).getData('text/plain') || '';
+    document.execCommand('insertText', false, t.slice(0, Math.max(0, data.max - edValue().text.length)));
+  });
+  document.addEventListener('selectionchange', () => {
+    const s = getSelection();
+    if (!s.rangeCount || !el.contains(s.anchorNode)) return;
+    lastRange = s.getRangeAt(0).cloneRange();
+    const d = lineAtCaret();
+    if (d && d.dataset.f && d.dataset.f !== curFont) { curFont = fontOk(d.dataset.f); showFont(curFont); }
+  });
   $('#blessSig').addEventListener('input', saveDraft);
   $('#blessPick').addEventListener('click', () => $('#blessFile').click());
   $('#blessFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; pickMedia(f); });
