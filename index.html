@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=Frank+Ruhl+Libre:wght@500;700;900&family=Bellefair&family=Playpen+Sans+Hebrew:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=cba2d4b0">
-<link rel="stylesheet" href="assets/book.css?v=cba2d4b0">
+<link rel="stylesheet" href="assets/style.css?v=7fc6b267">
+<link rel="stylesheet" href="assets/book.css?v=7fc6b267">
 <style>
   .hero { position: relative; color: var(--ink); text-align: center; padding: calc(16px + env(safe-area-inset-top)) 16px 22px; overflow: hidden; }
   /* branches and blossoms behind the whole page, staying in place while it scrolls */
@@ -46,9 +46,11 @@
   /* the navigation bar: under the header, it stays at the top of the screen while scrolling */
   .navbar { position: sticky; top: 0; z-index: 20; display: flex; justify-content: space-between; gap: 2px; padding: 6px 6px; margin: 0 0 14px;
     background: color-mix(in srgb, var(--sage) 22%, var(--card)); border-top: 1px solid color-mix(in srgb, var(--sage) 35%, var(--line)); border-bottom: 1px solid color-mix(in srgb, var(--sage) 35%, var(--line)); box-shadow: 0 4px 14px rgba(60, 50, 35, .14); }
-  .navbar a { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 58px; padding: 4px 4px; border-radius: 14px;
+  .navbar a { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; min-height: 58px; padding: 4px 4px; border-radius: 14px;
     color: var(--muted); text-decoration: none; font-size: clamp(12px, 3.4vw, 14px); font-weight: 800; line-height: 1.1; text-align: center; white-space: normal; text-wrap: balance; }
-  .navbar a svg { width: 25px; height: 25px; }
+  .navbar a svg { width: 25px; height: 25px; flex: none; }
+  /* every label gets room for two lines, so all icons stand in one row and all labels face each other */
+  .navbar .lbl { display: flex; align-items: center; justify-content: center; min-height: 2.2em; }
   .navbar a[aria-current=page] { background: var(--card); color: var(--green); box-shadow: inset 0 -3px 0 var(--green), 0 1px 3px rgba(60, 50, 35, .12); }
   .navbar a.gift { color: var(--sage); }
   .navbar a.soon { opacity: .5; pointer-events: none; }
@@ -207,11 +209,11 @@
 </a>
 
 <nav class="navbar" aria-label="הכלים">
-  <a href="#magnet" data-nav="magnet"><svg aria-hidden="true"><use href="#i-magnet"/></svg>מגנט למזכרת<span id="magBadge" class="badge hidden">מוכן!</span></a>
-  <a href="#book" data-nav="book"><svg aria-hidden="true"><use href="#i-book"/></svg>ספר הברכות</a>
-  <a href="#songs" data-nav="songs"><svg aria-hidden="true"><use href="#i-music"/></svg>בקשת שיר</a>
-  <a href="#photos" data-nav="photos"><svg aria-hidden="true"><use href="#i-camera"/></svg>תמונות לאלבום</a>
-  <a class="gift" id="giftNav" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-gift"/></svg>מתנה</a>
+  <a href="#magnet" data-nav="magnet"><svg aria-hidden="true"><use href="#i-magnet"/></svg><span class="lbl">מגנט למזכרת</span><span id="magBadge" class="badge hidden">מוכן!</span></a>
+  <a href="#book" data-nav="book"><svg aria-hidden="true"><use href="#i-book"/></svg><span class="lbl">ספר הברכות</span></a>
+  <a href="#songs" data-nav="songs"><svg aria-hidden="true"><use href="#i-music"/></svg><span class="lbl">בקשת שיר</span></a>
+  <a href="#photos" data-nav="photos"><svg aria-hidden="true"><use href="#i-camera"/></svg><span class="lbl">תמונות לאלבום</span></a>
+  <a class="gift" id="giftNav" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-gift"/></svg><span class="lbl">מתנה</span></a>
 </nav>
 
 <div class="topbar">
@@ -307,18 +309,20 @@
   </section>
   <section id="v-book" class="view hidden">
     <div class="bookwrap">
+      <div class="card intro bookintro">
+        <p>דפדפו בספר בהחלקה ימינה ושמאלה, ובחרו מקום פנוי כדי להשאיר לנו כמה מילים מהלב.</p>
+      </div>
       <div class="booktools">
         <button type="button" id="bookMine" class="btn small hidden">הברכה שלי</button>
         <span id="bookCount" class="muted small"></span>
       </div>
-      <div id="bookStage" class="bookstage" aria-live="polite" aria-roledescription="ספר"><div class="rtlbook"><div id="bookFlip"></div></div></div>
-      <button type="button" id="bookFree" class="btn goldbtn">למקום הפנוי הבא</button>
+      <div id="bookStage" class="bookstage" aria-live="polite" aria-roledescription="ספר"><div class="rtlbook"><div id="bookFlip"></div></div><button type="button" id="bookRibbon" class="ribbonhit" aria-label="לברכה שלי"></button></div>
       <div class="booknav">
         <button type="button" id="bookPrev" class="navbtn" aria-label="העמוד הקודם"><svg class="flip"><use href="#i-chev"/></svg><span>הקודם</span></button>
-        <span id="bookPos" class="small muted"></span>
+        <button type="button" id="bookFree" class="btn goldbtn">למקום הפנוי הבא</button>
         <button type="button" id="bookNext" class="navbtn" aria-label="העמוד הבא"><span>הבא</span><svg><use href="#i-chev"/></svg></button>
       </div>
-      <p class="muted small booktip">אפשר גם לתפוס את פינת הדף ולהפוך אותו.</p>
+      <p id="bookPos" class="small muted bookpos"></p>
     </div>
   </section>
 </main>
@@ -396,6 +400,6 @@
   </form>
 </div>
 
-<script type="module" src="assets/guest.js?v=cba2d4b0"></script>
+<script type="module" src="assets/guest.js?v=7fc6b267"></script>
 </body>
 </html>

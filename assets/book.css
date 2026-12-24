@@ -124,7 +124,14 @@
   background: linear-gradient(115deg, #c99a52 0%, #f3dc9e 40%, #d4a85e 62%, #f7e6b4 85%, #c99a52 100%);
 }
 .goldbtn:active { transform: scale(.97); }
-.booknav { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: min(100%, 520px); margin: 18px auto 0; }
+.booknav { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: min(100%, 520px); margin: 16px auto 0; }
+.booknav .goldbtn { margin: 0; padding: 8px 14px; font-size: 16px; flex: 0 1 auto; white-space: nowrap; }
+.booknav .navbtn { padding: 6px 12px; flex: none; }
+.bookpos { text-align: center; margin: 8px 0 0; }
+.bookintro { margin-bottom: 14px; }
+/* the green ribbon: its part hanging out of the book leads to the guest's own blessing */
+.ribbonhit { position: absolute; right: 22px; bottom: -30px; width: 36px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.wide .ribbonhit { right: auto; left: calc(50% - 18px); }
 .navbtn {
   display: inline-flex; align-items: center; gap: 4px; min-height: 46px; padding: 6px 16px; border-radius: 999px; cursor: pointer;
   border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font-weight: 700; font-size: 16px;
@@ -132,7 +139,6 @@
 .navbtn svg { width: 20px; height: 20px; }
 .navbtn svg.flip { transform: scaleX(-1); }
 .navbtn[disabled] { opacity: .4; cursor: default; }
-.booktip { text-align: center; margin: 10px 0 0; }
 
 /* writing a blessing */
 .blesspanel, .viewpanel { max-height: 92vh; max-height: 92dvh; overflow: auto; }
@@ -216,16 +222,6 @@
   .bookstage.wide { width: min(100%, 1060px, calc((100vh - 260px) * 2.86)); width: min(100%, 1060px, calc((100svh - 260px) * 2.86)); }
 }
 
-/* '<' between the two blessings: turns to the next page */
-.pgnext {
-  position: absolute; z-index: 3; top: 50%; left: -18px; transform: translateY(-50%);
-  width: 18px; height: 50px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer;
-  color: #9a6a3a; -webkit-tap-highlight-color: transparent;
-}
-.pgnext svg { width: 11px; height: 36px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round;
-  filter: drop-shadow(0 0 2px rgba(255, 252, 244, .95)); }
-.pgnext:active svg { transform: translateX(-3px); }
-.wide .pgnext { top: auto; bottom: -10px; left: 50%; transform: translateX(-50%); }
 
 /* lines of a blessing, each in its own font */
 .lines { margin: 0; }
