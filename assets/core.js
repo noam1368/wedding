@@ -1,5 +1,5 @@
 // Shared code for all the pages: talking to the script, demo mode, uploads, small UI helpers.
-import { CONFIG } from './config.js?v=b3b22780';
+import { CONFIG } from './config.js?v=e3286d94';
 
 export { CONFIG };
 export const DEMO = !CONFIG.API || new URLSearchParams(location.search).has('demo');
@@ -61,8 +61,8 @@ function demoPost(p) { return JSON.parse(doPost({ postData: { contents: JSON.str
 export function demo() {
   if (!demoReady) {
     demoReady = (async () => {
-      await loadScript(ROOT + 'gas/mock.js?v=b3b22780');
-      await loadScript(ROOT + 'gas/Code.js?v=b3b22780');
+      await loadScript(ROOT + 'gas/mock.js?v=e3286d94');
+      await loadScript(ROOT + 'gas/Code.js?v=e3286d94');
       let saved = null;
       try { saved = JSON.parse(localStorage.getItem('w_demo_world') || 'null'); } catch { /* */ }
       // new sample content (like the blessing book): start the demo over, once
@@ -484,28 +484,56 @@ export function setupInfo(seenKey) {
 // ---- the phone's back button closes the window on top first ------------------------------
 // Every pop-up (.sheet, the gallery viewer) gets a history step while it is open. Back closes it
 // (by a click on its background, as each pop-up already handles), instead of leaving the page.
+// Chrome on Android sometimes skips a step that a page added (its "history intervention"), and then Back
+// goes straight to the previous tool (#songs → #book) with the pop-up still open. That case is caught too:
+// the pop-up closes, the tool the guest was on is put back, and the tool change is swallowed.
+// So the first Back always only closes the window on top; with no window open, Back works as usual.
 export function backClosesPopups(selector = '.sheet, .galview') {
   const open = [];
   let ignore = 0;
+  let base = null;          // the address (tool) when the first pop-up opened
+  let swallow = 0;          // a tool change that Back caused while a pop-up was open
   const wanted = [];
   const isOpen = el => !el.classList.contains('hidden');
   const push = el => { history.pushState({ popup: el.id }, ''); };
+  const closeTop = () => {
+    const el = open[open.length - 1];
+    if (!el) return null;
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    if (!isOpen(el)) open.splice(open.indexOf(el), 1);
+    return el;
+  };
   const watch = el => new MutationObserver(() => {
     const now = isOpen(el), at = open.indexOf(el);
-    if (now && at < 0) { open.push(el); if (ignore) wanted.push(el); else push(el); }
+    if (now && at < 0) {
+      if (!open.length) base = location.href;
+      open.push(el);
+      if (ignore) wanted.push(el); else push(el);
+    }
     if (!now && at >= 0) {
       open.splice(at, 1);
       if (history.state && history.state.popup === el.id) { ignore++; history.back(); }
     }
   }).observe(el, { attributes: true, attributeFilter: ['class'] });
   document.querySelectorAll(selector).forEach(watch);
+  // runs before the page's own hashchange listener (capture listeners on the window go first)
+  addEventListener('hashchange', e => {
+    if (swallow > 0) { swallow--; e.stopImmediatePropagation(); }
+  }, true);
   addEventListener('popstate', () => {
     if (ignore) { ignore--; if (!ignore) { wanted.splice(0).forEach(el => { if (isOpen(el)) push(el); }); } return; }
-    const el = open[open.length - 1];
-    if (!el) return;
-    el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    if (isOpen(el)) push(el); // it could not close now (sending), so it keeps its step
-    else open.splice(open.indexOf(el), 1);
+    if (!open.length) return;
+    if (base && location.href !== base) {
+      // Back skipped our step and went to the previous tool: close the window and stay where we were
+      const back = base;
+      const el = closeTop();
+      history.pushState(el && isOpen(el) ? { popup: el.id } : {}, '', back);
+      swallow++;
+      setTimeout(() => { swallow = 0; }, 800);
+      return;
+    }
+    const el = closeTop();
+    if (el && isOpen(el)) push(el); // it could not close now (sending), so it keeps its step
   });
 }
 
