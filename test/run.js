@@ -446,6 +446,27 @@ test('photographer: batch printed, full file in chunks, thumbnails from Drive', 
   w.err({ action: 'phSet', key, ids: ['nope'], status: 'printed' }, 'no_magnet');
 });
 
+test('photographer: "already downloaded" is kept on the server, once, and seen from every device', () => {
+  const w = world();
+  const key = w.prop('PHOTO_KEY');
+  const g = ['דנה', 'יוסי'].map((n, i) => { const r = w.ok({ action: 'register', name: n, phone: '053000000' + i }); return { guestId: r.guestId, token: r.token }; });
+  const a = directUpload(w, g[0], 'magnet').id;
+  const b = directUpload(w, g[1], 'magnet').id;
+  let q = w.ok({ action: 'phList', key }).queue;
+  assert.deepStrictEqual(q.map(m => m.got), ['', '']);
+  const r1 = w.ok({ action: 'phGot', key, ids: [a, 'nope'] });
+  assert.strictEqual(r1.marked, 1);
+  q = w.ok({ action: 'phList', key }).queue;
+  assert.strictEqual(q.find(m => m.id === a).got, r1.at);
+  assert.strictEqual(q.find(m => m.id === b).got, '');
+  assert.strictEqual(w.ok({ action: 'phGot', key, ids: [a, b] }).marked, 1, 'the first time is kept');
+  assert.strictEqual(w.ok({ action: 'phList', key }).queue.find(m => m.id === a).got, r1.at);
+  // printing keeps the mark
+  w.ok({ action: 'phSet', key, id: a, status: 'printed' });
+  assert.strictEqual(w.ok({ action: 'phList', key }).printed[0].got, r1.at);
+  w.err({ action: 'phGot', key: 'bad', ids: [a] }, 'auth');
+});
+
 test('clearTestData forgets guests even if they are still in the cache', () => {
   const w = world();
   const a = w.ok({ action: 'register', name: 'דנה', phone: '0521111111' });

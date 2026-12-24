@@ -1,7 +1,10 @@
-import { $, esc, api, toast, every, time, keyFromHash, demoBar, DEMO, store, sleep, setupInfo } from './core.js?v=0d469b6d';
+import { $, esc, api, toast, every, time, keyFromHash, demoBar, DEMO, store, sleep, setupInfo } from './core.js?v=22a8e6e2';
+import { setupTour, loop } from './tour.js?v=22a8e6e2';
 
 const key = keyFromHash();
-setupInfo('infoSeenPhoto');
+setupInfo();
+let markReady;
+const ready = new Promise(r => { markReady = r; });
 demoBar('<a href="index.html">דף האורחים</a> ·');
 const thumbs = new Map();      // magnet id -> small image (data URL)
 const selected = new Set();    // magnet ids
@@ -12,13 +15,15 @@ let busy = false;
 let sound = false;
 let audio = null;
 let dir = null;                // folder chosen on this computer (Chrome / Edge)
-const got = new Set(store.get('downloaded', []));
+// magnet id -> when it was downloaded ('' = on this computer, not yet confirmed by the server)
+const got = new Map((store.get('downloaded', []) || []).map(x => (Array.isArray(x) ? x : [x, ''])));
 
 if (!key) {
   $('main').innerHTML = '<div class="gate card"><h2>חסר קוד בקישור</h2><p class="muted">פתחו את הקישור המלא שקיבלתם מנועם.</p></div>';
   $('.bar2').classList.add('hidden');
 } else {
   every(8000, load);
+  setupTour({ steps: tourSteps(), seenKey: 'tourSeenPhoto', button: '#tourBtn', ready });
 }
 const canPickFolder = 'showDirectoryPicker' in window;
 renderFolder();
@@ -28,6 +33,8 @@ async function load() {
   try {
     const r = await api('phList', { key, known: [...thumbs.keys()] }, { retries: 0, timeout: 40000 });
     r.queue.forEach(m => { if (m.thumb) thumbs.set(m.id, m.thumb); });
+    // "already downloaded" comes from the server, so every device of the photographer sees it
+    [...r.queue, ...r.printed].forEach(m => { if (m.got) got.set(m.id, m.got); });
     const ids = r.queue.map(m => m.id);
     if (lastIds && ids.some(id => !lastIds.includes(id))) beep();
     lastIds = ids;
@@ -54,7 +61,7 @@ function card(m, i) {
     '<div class="pic">' + img + '<input type="checkbox" class="tick" tabindex="0" data-tick="' + esc(m.id) + '"' + (on ? ' checked' : '') +
     ' aria-label="סימון התמונה של ' + esc(m.name) + '"><span class="pos">' + (i + 1) + '</span></div>' +
     '<div class="mid"><b>' + esc(m.name) + '</b><span class="muted">נשלחה ב-' + time(m.at) + '</span>' +
-    (got.has(m.id) ? '<span class="got">ירדה למחשב ✓</span>' : '') + '</div>' +
+    (got.has(m.id) ? '<span class="got">כבר ירדה ✓' + (got.get(m.id) ? ' ' + time(got.get(m.id)) : '') + '</span>' : '') + '</div>' +
     '<div class="acts"><button type="button" class="dl" data-dl="' + esc(m.id) + '">הורדה</button>' +
     '<button type="button" class="done" data-set="printed" data-id="' + esc(m.id) + '">הודפס ✓</button></div></div>';
 }
@@ -79,6 +86,7 @@ function render() {
   b.textContent = data.open ? 'מקבלים תמונות' : 'לא מקבלים תמונות';
   b.classList.toggle('closed', !data.open);
   renderBar();
+  markReady();
 }
 
 function renderBar() {
@@ -89,6 +97,9 @@ function renderBar() {
   $('#dlBtn').disabled = !n || busy;
   $('#printBtn').disabled = !n || busy;
   $('#allBtn').disabled = busy || !data || !data.queue.length;
+  const fresh = data ? data.queue.filter(m => !got.has(m.id)).length : 0;
+  $('#newBtn').textContent = fresh ? 'סימון ' + fresh + ' שעוד לא ירדו' : 'הכול כבר ירד ✓';
+  $('#newBtn').disabled = busy || !fresh;
   $('#noneBtn').disabled = busy || !n;
 }
 
@@ -127,7 +138,7 @@ document.addEventListener('click', async e => {
   const set = e.target.closest('[data-set]');
   if (set) { setStatus([set.getAttribute('data-id')], set.getAttribute('data-set'), set); return; }
   const dl = e.target.closest('[data-dl]');
-  if (dl) { const m = data && data.queue.find(x => x.id === dl.getAttribute('data-dl')); if (m) download([m]); return; }
+  if (dl) { const m = data && data.queue.find(x => x.id === dl.getAttribute('data-dl')); if (m) askThenDownload([m]); return; }
   const tick = e.target.closest('[data-tick]');
   const c = tick || e.target.closest('[data-card]');
   if (c) {
@@ -147,7 +158,38 @@ document.addEventListener('keydown', e => {
 
 $('#allBtn').addEventListener('click', () => { if (data) { data.queue.forEach(m => selected.add(m.id)); render(); } });
 $('#noneBtn').addEventListener('click', () => { selected.clear(); anchor = null; render(); });
-$('#dlBtn').addEventListener('click', () => { if (data) download(data.queue.filter(m => selected.has(m.id))); });
+$('#dlBtn').addEventListener('click', () => { if (data) askThenDownload(data.queue.filter(m => selected.has(m.id))); });
+$('#newBtn').addEventListener('click', () => {
+  if (!data) return;
+  selected.clear();
+  data.queue.forEach(m => { if (!got.has(m.id)) selected.add(m.id); });
+  render();
+});
+
+// Some of the picked ones were downloaded already: ask before downloading them again.
+function askThenDownload(list) {
+  const again = list.filter(m => got.has(m.id));
+  if (!again.length || busy) { download(list); return; }
+  const fresh = list.filter(m => !got.has(m.id));
+  const box = $('#again');
+  const one = list.length === 1;
+  $('#againText').textContent = one ? 'התמונה של ' + list[0].name + ' כבר ירדה למחשב. להוריד אותה שוב?'
+    : again.length === list.length ? 'כל ' + list.length + ' המסומנות כבר ירדו למחשב. להוריד אותן שוב?'
+    : again.length + ' מתוך ' + list.length + ' המסומנות כבר ירדו למחשב.';
+  $('#againBtns').innerHTML = (fresh.length ? '<button type="button" class="btn primary" data-again="fresh">רק ' + (fresh.length === 1 ? 'החדשה' : 'את ' + fresh.length + ' החדשות') + '</button>' : '') +
+    '<button type="button" class="btn' + (fresh.length ? '' : ' primary') + '" data-again="all">' + (fresh.length ? 'את כולן' : 'להוריד שוב') + '</button>' +
+    '<button type="button" class="btn" data-again="no">ביטול</button>';
+  box.classList.remove('hidden');
+  $('.box', box).focus();
+  box.onclick = e => {
+    const b = e.target.closest('[data-again]');
+    if (!b && e.target !== box) return;
+    box.classList.add('hidden');
+    const k = b ? b.getAttribute('data-again') : 'no';
+    if (k === 'fresh') download(fresh); else if (k === 'all') download(list);
+  };
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#again').classList.add('hidden'); });
 $('#printBtn').addEventListener('click', () => setStatus([...selected], 'printed', $('#printBtn')));
 
 // ---- marking printed ------------------------------------------------------------------
@@ -242,13 +284,15 @@ async function download(list) {
   };
   step();
   let next = 0;
+  const ok = [];
   const worker = async () => {
     while (next < list.length) {
       const m = list[next++];
       try {
         const f = await fetchFile(m);
         await save(f);
-        got.add(m.id);
+        if (!got.has(m.id)) got.set(m.id, '');
+        ok.push(m.id);
       } catch (err) {
         failed.push(m.name);
       }
@@ -258,6 +302,8 @@ async function download(list) {
   };
   await Promise.all([worker(), worker()]);
   store.set('downloaded', [...got].slice(-2000));
+  // tell the server, so the mark shows on every device (and in the sheet); the local mark stays meanwhile
+  if (ok.length) api('phGot', { key, ids: ok }, { retries: 3 }).then(r => { ok.forEach(id => { if (!got.get(id)) got.set(id, r.at); }); store.set('downloaded', [...got].slice(-2000)); render(); }).catch(() => {});
   busy = false;
   $('#prog').classList.add('hidden');
   render();
@@ -295,4 +341,48 @@ function beep(force) {
     o.start();
     o.stop(audio.currentTime + 0.4);
   } catch { /* no sound */ }
+}
+
+// ---- the short tour (opens by itself on the first visit, and from "סיור" in the header) -----------
+
+function tourSteps() {
+  return [
+    { title: 'היי שאקו! 📸', html: '<p>סיור של חצי דקה במסך המגנטים. אפשר לדלג בכל רגע, והכפתור <b>"סיור"</b> למעלה פותח אותו שוב.</p>' },
+    { el: () => document.querySelector('#queue .mcard') || $('#queue'), title: 'התור', demo: cardDemo,
+      html: '<ul><li>כל תמונה שאורח שולח מגיעה לכאן באיכות המקורית. המסך מתעדכן לבד.</li><li>המספר בעיגול הוא המקום בתור, והעיגול הירוק הוא הבאה בתור.</li><li>התור הוגן: התמונה הראשונה של כל אורח לפני השנייה של מישהו אחר.</li></ul>' },
+    { el: '.bar2 .in', title: 'בחירה והורדה',
+      html: '<ul><li>לחיצה על כרטיס מסמנת אותו. <kbd>Shift</kbd> עם לחיצה מסמן רצף, ו"בחירת הכל" מסמן את כל התור.</li><li><b>"הורדת המסומנות"</b> מוריד כל תמונה כקובץ נפרד באיכות המקורית. ב-Chrome בוחרים תיקייה בפעם הראשונה, ומאז הכול נשמר בה.</li><li>מה שכבר הורדת מסומן <b>"כבר ירדה ✓"</b>, בכל מכשיר שלך. <b>"סימון מה שעוד לא ירד"</b> מסמן רק את החדשות, ואם תבחר משהו שכבר ירד, המסך ישאל לפני שמוריד שוב.</li></ul>' },
+    { el: '#printBtn', title: 'אחרי ההדפסה',
+      html: '<p>מסמנים את מה שהודפס ולוחצים כאן (או <b>"הודפס ✓"</b> בכרטיס עצמו). האורח מקבל בטלפון הודעה שהמגנט מוכן ושאפשר לבוא לאסוף.</p>' },
+    { el: '#printedBox', title: 'טעות? אין בעיה',
+      html: '<p>ב"הודפסו לאחרונה" שבתחתית המסך יש <b>"החזרה לתור"</b>.</p>' },
+    { el: '#soundBtn', title: 'צליל לתמונה חדשה', html: '<p>צפצוף קצר בכל פעם שמגיעה תמונה, כדי שלא תצטרך להסתכל על המסך כל הזמן.</p>' },
+    { el: '#openBtn', title: 'עצירת קבלת תמונות',
+      html: '<p>נגמר הנייר או שצריך הפסקה? לחיצה כאן עוצרת תמונות חדשות, ולחיצה נוספת פותחת שוב.</p>' },
+    { el: '#tourBtn', title: 'תמיד כאן בשבילך', last: 'יאללה, מתחילים',
+      html: '<p>הכפתור הזה פותח את הסיור שוב, והכפתור <b>i</b> מסביר הכול בפירוט. ערב מוצלח! 🧲</p>' },
+  ];
+}
+
+// A sample card that gets picked, downloaded and printed, over and over.
+function cardDemo(box) {
+  box.innerHTML = '<div class="mcard next" aria-hidden="true"><div class="pic"><span class="img"></span><input type="checkbox" class="tick" tabindex="-1"><span class="pos">1</span></div>' +
+    '<div class="mid"><b>דודה רותי</b><span class="muted">נשלחה ב-21:42</span><span class="got hidden">כבר ירדה ✓ 21:44</span></div>' +
+    '<div class="acts"><button type="button" class="dl" tabindex="-1">הורדה</button><button type="button" class="done" tabindex="-1">הודפס ✓</button></div></div>' +
+    '<span class="tour-finger"></span><span class="cap"></span>';
+  const c = $('.mcard', box), tick = $('.tick', box), gotEl = $('.got', box), cap = $('.cap', box), finger = $('.tour-finger', box);
+  const at = (el, show = true) => {
+    const b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+    finger.style.left = (r.left - b.left + r.width / 2) + 'px'; finger.style.top = (r.top - b.top + r.height / 2) + 'px'; finger.style.opacity = show ? 1 : 0;
+  };
+  const tap = () => { finger.classList.add('press'); setTimeout(() => finger.classList.remove('press'), 180); };
+  return loop(7000, [
+    [0, () => { c.className = 'mcard next'; tick.checked = false; gotEl.classList.add('hidden'); finger.style.transition = 'none'; at($('.img', box)); void finger.offsetWidth; finger.style.transition = ''; cap.textContent = 'לחיצה על הכרטיס…'; }],
+    [700, () => { tap(); c.classList.add('on'); tick.checked = true; cap.textContent = 'מסומן'; }],
+    [1500, () => at($('.dl', box))],
+    [2300, () => { tap(); gotEl.classList.remove('hidden'); cap.textContent = 'ירד למחשב, ומסומן ✓'; }],
+    [3400, () => at($('.done', box))],
+    [4200, () => { tap(); cap.textContent = 'הודפס! האורח מקבל הודעה לבוא לאסוף'; }],
+    [4600, () => { c.classList.add('gone'); at($('.done', box), false); }],
+  ]);
 }

@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=0d469b6d">
+<link rel="stylesheet" href="assets/style.css?v=22a8e6e2">
 <style>
   header.top { background: var(--band); color: var(--band-ink); padding: 10px 16px; }
   header.top .in { max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
@@ -17,7 +17,7 @@
   header.top .count { font-size: 17px; font-weight: 700; }
   header.top .sp { flex: 1; }
   header.top .infobtn { min-height: 40px; padding: 0; background: transparent; border: 2px solid currentColor; }
-  header.top a, header.top button:not(.infobtn) { min-height: 42px; display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 999px; font-weight: 800; border: 0; cursor: pointer; text-decoration: none; background: rgba(255,255,255,.14); color: inherit; }
+  header.top a, header.top button:not(.infobtn):not(.tourbtn) { min-height: 42px; display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 999px; font-weight: 800; border: 0; cursor: pointer; text-decoration: none; background: rgba(255,255,255,.14); color: inherit; }
   header.top .openbtn { background: var(--ok); color: #fff; }
   header.top .openbtn.closed { background: var(--no); }
   header.top .sound[aria-pressed=true] { background: var(--gold); color: #fff; }
@@ -57,6 +57,13 @@
   .prow .thumb { width: 44px; height: 44px; }
   .prow .mid { flex: 1; }
   .gate { max-width: 520px; margin: 60px auto; text-align: center; }
+  .tour-demo .mcard { grid-template-columns: 76px minmax(0, 1fr); gap: 10px; padding: 10px; cursor: default; box-shadow: none; transition: opacity .3s, transform .3s; }
+  .tour-demo .mcard .img { width: 76px; height: 76px; background: linear-gradient(135deg, #e9c9a8, #b6cdb8); }
+  .tour-demo .mcard .tick { width: 22px; height: 22px; pointer-events: none; }
+  .tour-demo .mcard .pos { width: 26px; min-width: 26px; height: 26px; font-size: 13px; }
+  .tour-demo .mcard b { font-size: 17px; }
+  .tour-demo .mcard .acts button { min-height: 38px; font-size: 14px; pointer-events: none; }
+  .tour-demo .mcard.gone { opacity: 0; transform: scale(.94); }
   kbd { font-family: inherit; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 0 6px; background: var(--card); }
 </style>
 </head>
@@ -68,11 +75,13 @@
   <span class="sp"></span>
   <button type="button" class="sound" id="soundBtn" aria-pressed="false">צליל לתמונה חדשה</button>
   <a id="folder" target="_blank" rel="noopener">התיקייה ב-Drive</a>
+  <button type="button" class="tourbtn" id="tourBtn" title="סיור קצר במסך"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>סיור</button>
   <button type="button" class="openbtn" id="openBtn">מקבלים תמונות</button>
 </div></header>
 
 <div class="bar2"><div class="in">
   <button type="button" class="btn" id="allBtn">בחירת הכל</button>
+  <button type="button" class="btn" id="newBtn">סימון מה שעוד לא ירד</button>
   <button type="button" class="btn" id="noneBtn">ניקוי</button>
   <span class="sel" id="selCount">לא נבחרו</span>
   <button type="button" class="btn primary" id="dlBtn" disabled>הורדת המסומנות</button>
@@ -101,7 +110,9 @@
       <li><b>סימון:</b> לחיצה על כרטיס מסמנת אותו. לרצף: מסמנים כרטיס אחד, ואז לוחצים על כרטיס אחר כשמחזיקים <kbd>Shift</kbd>. "בחירת הכל" מסמן את כל מה שבתור.</li>
       <li><b>"הורדת המסומנות":</b> כל תמונה יורדת כקובץ נפרד, באיכות המקורית, בלי ZIP. אפשר גם "הורדה" בכרטיס אחד.</li>
       <li><b>לאן זה יורד:</b> ב-Chrome או Edge במחשב, בהורדה הראשונה בוחרים תיקייה, ומאז הקבצים נשמרים בה. בדפדפן אחר הם יורדים לתיקיית ההורדות, ובפעם הראשונה צריך לאשר הורדה של כמה קבצים.</li>
-      <li>"ירדה למחשב ✓" מסמן מה כבר הורד במחשב הזה. שם הקובץ מתחיל בתאריך ובשעה וכולל את שם האורח.</li>
+      <li><b>"כבר ירדה ✓"</b> מסמן תמונה שכבר הורדת, עם השעה. הסימון נשמר בשרת, כך שרואים אותו בכל מכשיר שלך. שם הקובץ מתחיל בתאריך ובשעה וכולל את שם האורח.</li>
+      <li><b>"סימון מה שעוד לא ירד":</b> מסמן רק את התמונות החדשות, כדי להוריד אותן בלחיצה אחת.</li>
+      <li>בחרת להוריד משהו שכבר ירד? המסך ישאל אם להוריד שוב, או רק את החדשות.</li>
     </ul>
     <h3>אחרי ההדפסה</h3>
     <ul>
@@ -112,11 +123,19 @@
     <ul>
       <li><b>"מקבלים תמונות":</b> לחיצה עוצרת קבלת תמונות חדשות, למשל כשנגמר הנייר. לחיצה נוספת פותחת שוב.</li>
       <li><b>"צליל לתמונה חדשה":</b> צפצוף קצר כשמגיעה תמונה.</li>
+      <li><b>"סיור":</b> סיור קצר במסך, עם דוגמה חיה. הוא נפתח לבד בפעם הראשונה, והכפתור פותח אותו שוב.</li>
       <li>הקישור אישי, אל תעבירו אותו הלאה.</li>
     </ul>
     <button type="button" class="btn primary block ok" data-close>הבנתי</button>
   </div>
 </div>
-<script type="module" src="assets/photo.js?v=0d469b6d"></script>
+<div id="again" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="againTitle">
+  <div class="box" tabindex="-1" style="max-width:460px">
+    <h2 id="againTitle">כבר הורדת את זה</h2>
+    <p id="againText"></p>
+    <div id="againBtns" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px"></div>
+  </div>
+</div>
+<script type="module" src="assets/photo.js?v=22a8e6e2"></script>
 </body>
 </html>

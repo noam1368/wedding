@@ -1,7 +1,10 @@
-import { $, esc, api, toast, every, time, keyFromHash, demoBar, normText, setupInfo } from './core.js?v=0d469b6d';
+import { $, esc, api, toast, every, time, keyFromHash, demoBar, normText, setupInfo } from './core.js?v=22a8e6e2';
+import { setupTour, loop } from './tour.js?v=22a8e6e2';
 
 const key = keyFromHash();
-setupInfo('infoSeenDj');
+setupInfo();
+let markReady;
+const ready = new Promise(r => { markReady = r; });
 demoBar('<a href="index.html">דף האורחים</a> ·');
 let songs = [];
 let open = true;
@@ -29,6 +32,7 @@ if (!key) {
   $('main').innerHTML = '<div class="gate card"><h2>חסר קוד בקישור</h2><p class="muted">פתחו את הקישור המלא שקיבלתם מנועם.</p></div>';
 } else {
   every(8000, load);
+  setupTour({ steps: tourSteps(), seenKey: 'tourSeenDj', button: '#tourBtn', ready });
 }
 
 async function load() {
@@ -116,6 +120,7 @@ function render() {
   const b = $('#openBtn');
   b.textContent = open ? 'הבקשות פתוחות' : 'הבקשות סגורות';
   b.classList.toggle('closed', !open);
+  markReady();
 }
 
 document.addEventListener('click', async e => {
@@ -250,3 +255,50 @@ $('#openBtn').addEventListener('click', async () => {
     toast(want ? 'האורחים יכולים לבקש שירים' : 'הבקשות נסגרו. האורחים עדיין יכולים לתת לב', 'ok');
   } catch (err) { toast(err.message, 'err'); }
 });
+
+// ---- the short tour (opens by itself on the first visit, and from "סיור" in the header) -----------
+
+function tourSteps() {
+  const firstRow = () => document.querySelector('#list .req') || $('#list');
+  return [
+    { title: 'היי שוהם! 🎧', html: '<p>סיור של חצי דקה במסך בקשות השירים. אפשר לדלג בכל רגע, והכפתור <b>"סיור"</b> למעלה פותח אותו שוב.</p>' },
+    { el: firstRow, title: 'ככה מאשרים ודוחים', demo: swipeDemo,
+      html: '<p>גוררים שורה <b>ימינה לאישור</b> ו<b>שמאלה לדחייה</b>. האורח רואה את ההחלטה בטלפון תוך כמה שניות.</p><p>טעית? מיד אחרי הגרירה מופיע למטה <b>"ביטול"</b>.</p>' },
+    { el: firstRow, title: 'הפרטים של השיר',
+      html: '<ul><li>לחיצה על השורה פותחת את השם המלא, עם כפתור העתקה.</li><li><b>"♪ נוגן"</b> כשהשיר התנגן. מי שינסה לבקש אותו שוב יקבל הודעה שהוא כבר היה.</li><li>שיר שכבר הוחלט חוזר לממתינים בגרירה נוספת לאותו צד, או מהכפתור בפרטים.</li></ul>' },
+    { el: '.filterseg', title: 'מה להציג',
+      html: '<p>אפשר לסמן כל צירוף: ממתינים, אושרו, נוגנו ונדחו. לחיצה על מצב מוסיפה או מורידה אותו, ו<b>"הכול"</b> מסמן את כולם. הבחירה נשמרת במכשיר.</p>' },
+    { el: '#sortSeg', title: 'מיון',
+      html: '<p><b>סטטוס:</b> קודם מה שמחכה לך, אחר כך מה שאושר, מה שנוגן ומה שנדחה.<br><b>זמן:</b> החדש למעלה.</p>' },
+    { el: '#q', title: 'חיפוש', html: '<p>מוצא שיר, זמר או שם של אורח.</p>' },
+    { el: '#openBtn', title: 'סגירת בקשות',
+      html: '<p>בזמן החופה, או לקראת סוף הערב, לחיצה כאן סוגרת בקשות חדשות. לחיצה נוספת פותחת שוב.</p>' },
+    { el: '#tourBtn', title: 'תמיד כאן בשבילך', last: 'יאללה, מתחילים',
+      html: '<p>הכפתור הזה פותח את הסיור שוב, והכפתור <b>i</b> מסביר הכול בפירוט. ערב מוצלח! 🎶</p>' },
+  ];
+}
+
+// A sample row that drags itself right (approved) and then left (rejected), over and over.
+function swipeDemo(box) {
+  box.innerHTML = '<div class="req st-pending" aria-hidden="true">' +
+    '<div class="bg"><span class="y">✓ אישור</span><span class="n">דחייה ✗</span></div>' +
+    '<div class="fg"><span class="thumb"><svg><use href="#i-note"/></svg></span>' +
+    '<div class="meta"><b>שיר לדוגמה</b><span class="sub"><span class="a">זמר אהוב</span><i class="dot">·</i><span class="who">דודה רותי</span></span></div>' +
+    '<span class="st"></span></div></div><span class="tour-finger"></span><span class="cap"></span>';
+  const req = $('.req', box), fg = $('.fg', box), st = $('.st', box), cap = $('.cap', box), finger = $('.tour-finger', box);
+  fg.style.transition = 'transform .7s ease-in-out';
+  const D = Math.min(130, box.clientWidth * 0.32);
+  const mid = () => box.clientWidth / 2;
+  const fingerAt = (dx, on) => { finger.style.left = (mid() + dx) + 'px'; finger.style.top = (req.offsetTop + req.offsetHeight / 2) + 'px'; finger.style.opacity = on ? 1 : 0; };
+  const reset = text => { req.className = 'req st-pending'; st.textContent = ''; fg.style.setProperty('--dx', '0px'); finger.style.transition = 'none'; fingerAt(0, true); void finger.offsetWidth; finger.style.transition = ''; cap.textContent = text; };
+  const drag = (dir, cls) => { finger.classList.add('press'); req.classList.add(cls, 'armed'); fg.style.setProperty('--dx', dir * D + 'px'); fingerAt(dir * D, true); };
+  const drop = (cls, state, word, text) => { finger.classList.remove('press'); fingerAt(0, false); req.className = 'req st-' + state; fg.style.setProperty('--dx', '0px'); st.textContent = word; cap.textContent = text; };
+  return loop(7600, [
+    [0, () => reset('גוררים ימינה…')],
+    [500, () => drag(1, 'drag-yes')],
+    [1400, () => drop('drag-yes', 'approved', 'אושר', '✓ אושר: אצל האורח השיר ירוק')],
+    [3300, () => reset('וגוררים שמאלה…')],
+    [3800, () => drag(-1, 'drag-no')],
+    [4700, () => drop('drag-no', 'rejected', 'נדחה', '✗ נדחה: אצל האורח השיר אדום')],
+  ]);
+}

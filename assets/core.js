@@ -1,5 +1,5 @@
 // Shared code for all the pages: talking to the script, demo mode, uploads, small UI helpers.
-import { CONFIG } from './config.js?v=0d469b6d';
+import { CONFIG } from './config.js?v=22a8e6e2';
 
 export { CONFIG };
 export const DEMO = !CONFIG.API || new URLSearchParams(location.search).has('demo');
@@ -61,8 +61,8 @@ function demoPost(p) { return JSON.parse(doPost({ postData: { contents: JSON.str
 export function demo() {
   if (!demoReady) {
     demoReady = (async () => {
-      await loadScript(ROOT + 'gas/mock.js?v=0d469b6d');
-      await loadScript(ROOT + 'gas/Code.js?v=0d469b6d');
+      await loadScript(ROOT + 'gas/mock.js?v=22a8e6e2');
+      await loadScript(ROOT + 'gas/Code.js?v=22a8e6e2');
       let saved = null;
       try { saved = JSON.parse(localStorage.getItem('w_demo_world') || 'null'); } catch { /* */ }
       // new sample content (like the blessing book): start the demo over, once
@@ -467,17 +467,18 @@ export function demoBar(extra = '') {
 
 export const keyFromHash = () => decodeURIComponent(location.hash.replace(/^#/, '')).trim();
 
-// The "i" button: opens the how-it-works window. It also opens by itself on the first visit.
+// The "i" button: opens the how-it-works window. With a seenKey it also opens by itself on the first visit
+// (the vendor screens pass none: their first visit opens the short tour instead).
 export function setupInfo(seenKey) {
   const modal = $('#info');
   const btn = $('#infoBtn');
   if (!modal || !btn) return;
   const open = () => { modal.classList.remove('hidden'); $('.box', modal).focus(); };
-  const close = () => { modal.classList.add('hidden'); store.set(seenKey, true); btn.focus(); };
+  const close = () => { modal.classList.add('hidden'); if (seenKey) store.set(seenKey, true); btn.focus(); };
   btn.addEventListener('click', open);
   modal.addEventListener('click', e => { if (e.target === modal || e.target.closest('[data-close]')) close(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !modal.classList.contains('hidden')) close(); });
-  if (!store.get(seenKey)) open();
+  if (seenKey && !store.get(seenKey)) open();
 }
 
 // ---- the phone's back button closes the window on top first ------------------------------

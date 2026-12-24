@@ -55,6 +55,8 @@
         }
         return self;
       },
+      getValue() { return self.getValues()[0][0]; },
+      setValue(v) { return self.setValues([[v]]); },
       setNumberFormat() { return self; },
       setFontWeight() { return self; },
       setBackground() { return self; },

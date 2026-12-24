@@ -9,7 +9,7 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-24.8';
+const VERSION = '2026-12-24.9';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
@@ -52,7 +52,7 @@ const TABLES = {
   magnets: {
     sheet: 'מגנטים', rows: 3000, status: ['waiting', 'printed'],
     cols: [['id', 'מזהה'], ['guestId', 'אורח (מזהה)'], ['guestName', 'אורח'], ['fileId', 'קובץ (מזהה)'], ['fileName', 'שם הקובץ'],
-      ['size', 'גודל'], ['createdAt', 'זמן'], ['status', 'מצב'], ['printedAt', 'הודפס']],
+      ['size', 'גודל'], ['createdAt', 'זמן'], ['status', 'מצב'], ['printedAt', 'הודפס'], ['downloadedAt', 'ירד למחשב']],
   },
   photos: {
     sheet: 'תמונות', rows: 6000,
@@ -110,7 +110,7 @@ function respond(obj) {
 const ACTIONS = {
   ping, register, songs: songsList, addSong, vote, unsong, gallery,
   startUpload, uploadChunk, finishUpload, myStatus, clientError,
-  djList, djSet, djOpen, phList, phSet, phOpen, phFile, stats,
+  djList, djSet, djOpen, phList, phSet, phOpen, phFile, phGot, stats,
   book: bookList, bless, rebless, unbless,
 };
 
@@ -752,7 +752,7 @@ function phList(p) {
     if (t) { cachePut('th_' + m.id, t, 21600); thumbs['th_' + m.id] = JSON.stringify(t); }
     else cachePut('thno_' + m.id, 1, 60); // Drive עוד מכין את התמונה, ננסה שוב בעוד דקה
   });
-  const item = m => ({ id: m.id, name: m.guestName, fileId: m.fileId, fileName: m.fileName, at: m.createdAt, printedAt: m.printedAt, s: m.status });
+  const item = m => ({ id: m.id, name: m.guestName, fileId: m.fileId, fileName: m.fileName, at: m.createdAt, printedAt: m.printedAt, s: m.status, got: m.downloadedAt || '' });
   return {
     open: prop('MAGNETS_OPEN') !== '0',
     folder: prop('FOLDER_MAGNETS'),
@@ -791,6 +791,28 @@ function phSet(p) {
   let moved = 0;
   changed.forEach(m => { if (moveMagnet(m.fileId, st)) moved++; });
   return { status: st, count: changed.length, moved: moved === changed.length, movedCount: moved };
+}
+
+// הצלם סיים להוריד מגנט אחד או כמה למחשב: רושמים מתי (רק בפעם הראשונה), כדי שכל מכשיר שלו יראה "כבר ירדה".
+function phGot(p) {
+  phAuth(p);
+  const ids = (Array.isArray(p.ids) ? p.ids : [p.id]).map(String).slice(0, 200);
+  return locked(() => {
+    const sh = tableSheet('magnets');
+    const col = keysOf('magnets').length;
+    if (!sh.getRange(1, col).getValue()) { // עמודה חדשה בגיליון שהותקן לפני שהייתה
+      sh.getRange(1, col).setValue(TABLES.magnets.cols[col - 1][1]).setFontWeight('bold').setBackground('#e3ece5');
+      sh.getRange(1, col, sh.getMaxRows(), 1).setNumberFormat('@');
+    }
+    const now = nowIso();
+    let marked = 0;
+    rows('magnets').forEach(m => {
+      if (ids.indexOf(m.id) < 0 || m.downloadedAt) return;
+      sh.getRange(m._row, col).setValue(now);
+      marked++;
+    });
+    return { marked, at: now };
+  }, true);
 }
 
 // הקובץ המקורי בשביל הצלם, בחתיכות. ככה הוא מוריד בלי להיות מחובר ל-Google.

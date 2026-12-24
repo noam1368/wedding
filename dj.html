@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=0d469b6d">
+<link rel="stylesheet" href="assets/style.css?v=22a8e6e2">
 <style>
   header.top { position: sticky; top: 0; z-index: 10; background: var(--band); color: var(--band-ink); padding: 12px 16px; }
   header.top .in { max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
@@ -106,6 +106,7 @@
   <h1>בקשות שירים</h1>
   <span class="count" id="count"></span>
   <span class="sp"></span>
+  <button type="button" class="tourbtn" id="tourBtn" title="סיור קצר במסך"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>סיור</button>
   <button type="button" class="openbtn" id="openBtn">הבקשות פתוחות</button>
 </div></header>
 <div class="tools">
@@ -148,6 +149,7 @@
       <li><b>סינון, מיון וחיפוש:</b> מסמנים מה להציג: ממתינים, אושרו, נוגנו ונדחו, כל צירוף שרוצים ("הכול" מסמן את כולם). אפשר למיין לפי סטטוס (קודם מה שעוד לא סימנתם, אחר כך מה שאושר, מה שנוגן, ובסוף מה שנדחה) או לפי זמן (החדש למעלה). החיפוש מוצא שיר, זמר או שם של אורח.</li>
       <li><b>"נוגן":</b> בפרטים של שיר ממתין או מאושר יש כפתור "♪ נוגן". האורחים רואים שהשיר כבר נוגן, ומי שינסה לבקש אותו שוב יקבל הודעה שהוא כבר היה.</li>
       <li><b>"הבקשות פתוחות":</b> לחיצה סוגרת בקשות חדשות, למשל בזמן החופה. האורחים עדיין יכולים לתת לב. לחיצה נוספת פותחת שוב.</li>
+      <li><b>"סיור":</b> סיור קצר במסך, עם דוגמה חיה של גרירה. הוא נפתח לבד בפעם הראשונה, והכפתור פותח אותו שוב.</li>
     </ul>
     <h3>כדאי לדעת</h3>
     <ul>
@@ -158,6 +160,6 @@
     <button type="button" class="btn primary block ok" data-close>הבנתי</button>
   </div>
 </div>
-<script type="module" src="assets/dj.js?v=0d469b6d"></script>
+<script type="module" src="assets/dj.js?v=22a8e6e2"></script>
 </body>
 </html>
