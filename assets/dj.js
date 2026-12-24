@@ -1,5 +1,5 @@
-import { $, esc, api, toast, every, time, keyFromHash, demoBar, normText, setupInfo } from './core.js?v=949cf390';
-import { setupTour, loop } from './tour.js?v=949cf390';
+import { $, esc, api, toast, every, time, keyFromHash, demoBar, normText, setupInfo } from './core.js?v=4c257462';
+import { setupTour, loop } from './tour.js?v=4c257462';
 
 const key = keyFromHash();
 setupInfo();
@@ -97,8 +97,7 @@ function row(s) {
   const open = opened.has(s.id);
   const art = s.art ? '<img class="thumb" alt="" loading="lazy" draggable="false" src="' + esc(s.art) + '">' : '<span class="thumb"><svg><use href="#i-note"/></svg></span>';
   return '<div class="req st-' + s.s + (open ? ' open' : '') + '" data-row="' + id + '">' +
-    '<div class="bg" aria-hidden="true"><span class="y">✓ אישור</span><span class="n">דחייה ✗</span>' +
-    '<span class="bl">↺ לממתינים</span><span class="br">לממתינים ↺</span></div>' +
+    '<div class="bg" aria-hidden="true"><span class="lab"></span></div>' +
     '<div class="fg">' + art +
     '<div class="meta"><b dir="auto">' + esc(s.t) + '</b><span class="sub">' + (s.a ? '<span class="a" dir="auto">' + esc(s.a) + '</span><i class="dot">·</i>' : '') +
     '<span class="who"><span class="lbl">ביקש/ה: </span>' + esc(s.by) + ' · ' + time(s.at) + '</span></span></div>' +
@@ -156,6 +155,21 @@ document.addEventListener('click', async e => {
 });
 
 // ---- approve / reject / back to waiting -------------------------------------------
+// A chain of states: played <-> approved <-> pending <-> rejected. A drag right moves one step toward "played",
+// a drag left one step toward "rejected" (so a played song goes back to approved, a rejected one back to waiting).
+const CHAIN = ['rejected', 'pending', 'approved', 'played'];
+const STEP_LABEL = { approved: '✓ אישור', played: '♪ נוגן', pending: '↺ לממתינים', rejected: 'דחייה ✗' };
+function stepTo(state, dx) {
+  const i = CHAIN.indexOf(state || 'pending') + (dx > 0 ? 1 : -1);
+  return dx && i >= 0 && i < CHAIN.length ? CHAIN[i] : null;
+}
+// the color and the words behind the row show where this drag will take the song
+function paintDrag(el, to, dx) {
+  el.classList.remove('drag-r', 'drag-l', 'to-approved', 'to-played', 'to-pending', 'to-rejected');
+  if (!to) return;
+  el.classList.add(dx > 0 ? 'drag-r' : 'drag-l', 'to-' + to);
+  el.querySelector('.bg .lab').textContent = STEP_LABEL[to];
+}
 
 let undoTimer = null;
 let undoFn = null;
@@ -212,18 +226,14 @@ list.addEventListener('pointermove', e => {
     try { drag.el.setPointerCapture(e.pointerId); } catch { /* */ }
   }
   const s = songs.find(x => x.id === drag.id) || {};
-  // approving what is approved, or rejecting what is rejected, returns it to waiting
-  const back = (dx > 0 && s.s === 'approved') || (dx < 0 && s.s === 'rejected');
-  drag.back = back;
-  drag.dx = dx;
+  const to = stepTo(s.s, dx);
+  drag.to = to;
+  drag.dx = to ? dx : dx * 0.25; // the end of the chain: the row resists and nothing happens
   const limit = Math.min(130, drag.el.offsetWidth * 0.3);
-  const armed = Math.abs(dx) >= limit;
+  const armed = !!to && Math.abs(dx) >= limit;
   if (armed && !drag.armed) { try { navigator.vibrate && navigator.vibrate(12); } catch { /* */ } }
   drag.armed = armed;
-  drag.el.classList.toggle('drag-yes', dx > 0 && !back);
-  drag.el.classList.toggle('drag-no', dx < 0 && !back);
-  drag.el.classList.toggle('drag-back-r', dx > 0 && back);
-  drag.el.classList.toggle('drag-back-l', dx < 0 && back);
+  paintDrag(drag.el, to, dx);
   drag.el.classList.toggle('armed', armed);
   drag.fg.style.setProperty('--dx', drag.dx + 'px');
 });
@@ -233,11 +243,12 @@ function endDrag(e, cancel) {
   drag = null;
   if (!d.on) { release(); return; }
   swiped = true; setTimeout(() => { swiped = false; }, 300);
-  const go = !cancel && d.armed ? (d.back ? 'pending' : d.dx > 0 ? 'approved' : 'rejected') : null;
+  const go = !cancel && d.armed ? d.to : null;
   d.el.classList.add('settle');
   d.fg.style.setProperty('--dx', go ? (d.dx > 0 ? '' : '-') + d.el.offsetWidth + 'px' : '0px');
   setTimeout(() => {
-    d.el.classList.remove('dragging', 'settle', 'drag-yes', 'drag-no', 'drag-back-r', 'drag-back-l', 'armed');
+    paintDrag(d.el, null, 0);
+    d.el.classList.remove('dragging', 'settle', 'armed');
     d.fg.style.setProperty('--dx', '0px');
     dragging = false;
     if (go) { redraw = false; setStatus(d.id, go); } else release();
@@ -262,10 +273,10 @@ function tourSteps() {
   const firstRow = () => document.querySelector('#list .req') || $('#list');
   return [
     { title: 'היי שוהם! 🎧', html: '<p>סיור של חצי דקה במסך בקשות השירים. אפשר לדלג בכל רגע, והכפתור <b>"סיור"</b> למעלה פותח אותו שוב.</p>' },
-    { el: firstRow, title: 'ככה מאשרים ודוחים', demo: swipeDemo,
-      html: '<p>גוררים שורה <b>ימינה לאישור</b> ו<b>שמאלה לדחייה</b>. האורח רואה את ההחלטה בטלפון תוך כמה שניות.</p><p>טעית? מיד אחרי הגרירה מופיע למטה <b>"ביטול"</b>.</p>' },
+    { el: firstRow, title: 'גרירה: צעד אחד בכל פעם', demo: swipeDemo,
+      html: '<p>כל שיר נמצא על שרשרת: <b>נדחה ⟵ ממתין ⟶ אושר ⟶ נוגן</b>. גרירה <b>ימינה</b> מקדמת צעד אחד (ממתין ← אושר ← נוגן), וגרירה <b>שמאלה</b> מחזירה צעד אחד (נוגן ← אושר ← ממתין ← נדחה). מאחורי השורה כתוב לאן היא הולכת.</p><p>האורח רואה את ההחלטה תוך כמה שניות. טעית? מיד אחרי הגרירה מופיע למטה <b>"ביטול"</b>.</p>' },
     { el: firstRow, title: 'הפרטים של השיר',
-      html: '<ul><li>לחיצה על השורה פותחת את השם המלא, עם כפתור העתקה.</li><li><b>"♪ נוגן"</b> כשהשיר התנגן. מי שינסה לבקש אותו שוב יקבל הודעה שהוא כבר היה.</li><li>שיר שכבר הוחלט חוזר לממתינים בגרירה נוספת לאותו צד, או מהכפתור בפרטים.</li></ul>' },
+      html: '<ul><li>לחיצה על השורה פותחת את השם המלא, עם כפתור העתקה.</li><li>יש שם גם כפתורים לכל מצב, למי שנוח יותר ללחוץ.</li><li>שיר שנוגן: מי שינסה לבקש אותו שוב יקבל הודעה שהוא כבר היה.</li></ul>' },
     { el: '.filterseg', title: 'מה להציג',
       html: '<p>אפשר לסמן כל צירוף: ממתינים, אושרו, נוגנו ונדחו. לחיצה על מצב מוסיפה או מורידה אותו, ו<b>"הכול"</b> מסמן את כולם. לחיצה נוספת על "הכול" מורידה את כל הסימונים. הבחירה נשמרת במכשיר.</p>' },
     { el: '#sortSeg', title: 'מיון',
@@ -281,7 +292,7 @@ function tourSteps() {
 // A sample row that drags itself right (approved) and then left (rejected), over and over.
 function swipeDemo(box) {
   box.innerHTML = '<div class="req st-pending" aria-hidden="true">' +
-    '<div class="bg"><span class="y">✓ אישור</span><span class="n">דחייה ✗</span></div>' +
+    '<div class="bg"><span class="lab"></span></div>' +
     '<div class="fg"><span class="thumb"><svg><use href="#i-note"/></svg></span>' +
     '<div class="meta"><b>שיר לדוגמה</b><span class="sub"><span class="a">זמר אהוב</span><i class="dot">·</i><span class="who">דודה רותי</span></span></div>' +
     '<span class="st"></span></div></div><span class="tour-finger"></span><span class="cap"></span>';
@@ -290,15 +301,23 @@ function swipeDemo(box) {
   const D = Math.min(130, box.clientWidth * 0.32);
   const mid = () => box.clientWidth / 2;
   const fingerAt = (dx, on) => { finger.style.left = (mid() + dx) + 'px'; finger.style.top = (req.offsetTop + req.offsetHeight / 2) + 'px'; finger.style.opacity = on ? 1 : 0; };
-  const reset = text => { req.className = 'req st-pending'; st.textContent = ''; fg.style.setProperty('--dx', '0px'); finger.style.transition = 'none'; fingerAt(0, true); void finger.offsetWidth; finger.style.transition = ''; cap.textContent = text; };
-  const drag = (dir, cls) => { finger.classList.add('press'); req.classList.add(cls, 'armed'); fg.style.setProperty('--dx', dir * D + 'px'); fingerAt(dir * D, true); };
-  const drop = (cls, state, word, text) => { finger.classList.remove('press'); fingerAt(0, false); req.className = 'req st-' + state; fg.style.setProperty('--dx', '0px'); st.textContent = word; cap.textContent = text; };
-  return loop(7600, [
-    [0, () => reset('גוררים ימינה…')],
-    [500, () => drag(1, 'drag-yes')],
-    [1400, () => drop('drag-yes', 'approved', 'אושר', '✓ אושר: אצל האורח השיר ירוק')],
-    [3300, () => reset('וגוררים שמאלה…')],
-    [3800, () => drag(-1, 'drag-no')],
-    [4700, () => drop('drag-no', 'rejected', 'נדחה', '✗ נדחה: אצל האורח השיר אדום')],
+  const WORD = { pending: '', approved: 'אושר', played: 'נוגן', rejected: 'נדחה' };
+  let state = 'pending';
+  const set = (to, text) => { state = to; req.className = 'req st-' + to; st.textContent = WORD[to]; if (text) cap.textContent = text; };
+  const reset = text => { set('pending', text); fg.style.setProperty('--dx', '0px'); finger.style.transition = 'none'; fingerAt(0, true); void finger.offsetWidth; finger.style.transition = ''; };
+  const drag = dir => { const to = stepTo(state, dir); finger.style.opacity = 1; finger.classList.add('press'); paintDrag(req, to, dir); req.classList.add('armed'); fg.style.setProperty('--dx', dir * D + 'px'); fingerAt(dir * D, true); return to; };
+  const drop = (dir, text) => { const to = stepTo(state, dir); finger.classList.remove('press'); paintDrag(req, null, 0); req.classList.remove('armed'); fg.style.setProperty('--dx', '0px'); set(to, text); setTimeout(() => fingerAt(0, true), 400); };
+  return loop(11000, [
+    [0, () => reset('ממתין · גוררים ימינה…')],
+    [500, () => drag(1)],
+    [1300, () => drop(1, '✓ אושר: אצל האורח השיר ירוק. ועוד פעם ימינה…')],
+    [2900, () => drag(1)],
+    [3700, () => drop(1, '♪ נוגן! ועכשיו שמאלה, צעד אחורה…')],
+    [5300, () => drag(-1)],
+    [6100, () => drop(-1, 'חזר לאושר. עוד פעם שמאלה…')],
+    [7300, () => drag(-1)],
+    [8100, () => drop(-1, 'חזר לממתינים. ועוד פעם שמאלה…')],
+    [9100, () => drag(-1)],
+    [9800, () => drop(-1, '✗ נדחה: אצל האורח השיר אדום')],
   ]);
 }

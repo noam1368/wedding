@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=949cf390">
+<link rel="stylesheet" href="assets/style.css?v=4c257462">
 <style>
   header.top { position: sticky; top: 0; z-index: 10; background: var(--band); color: var(--band-ink); padding: 12px 16px; }
   header.top .in { max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
@@ -42,14 +42,11 @@
   .req { position: relative; overflow: hidden; border-radius: 12px; }
   /* behind the row: green on the left (seen when it is dragged right), red on the right (dragged left) */
   .req .bg { position: absolute; inset: 0; display: flex; align-items: center; color: #fff; font-weight: 800; font-size: 17px; background: var(--wait-bg); }
-  .req .bg span { position: absolute; display: flex; align-items: center; gap: 6px; opacity: 0; transition: transform .12s; }
-  .req .bg .y { left: 18px; } .req .bg .n { right: 18px; }
-  .req.drag-yes .bg { background: var(--ok); } .req.drag-yes .bg .y { opacity: 1; }
-  .req.drag-no .bg { background: var(--no); } .req.drag-no .bg .n { opacity: 1; }
-  .req.armed .bg span { transform: scale(1.18); }
-  .req .bg .bl { left: 18px; } .req .bg .br { right: 18px; }
-  .req.drag-back-r .bg, .req.drag-back-l .bg { background: #6b746e; }
-  .req.drag-back-r .bg .bl, .req.drag-back-l .bg .br { opacity: 1; }
+  .req .bg .lab { position: absolute; display: flex; align-items: center; gap: 6px; opacity: 0; transition: transform .12s; }
+  .req.drag-r .bg .lab { left: 18px; opacity: 1; } .req.drag-l .bg .lab { right: 18px; opacity: 1; }
+  .req.to-approved .bg { background: var(--ok); } .req.to-rejected .bg { background: var(--no); }
+  .req.to-played .bg { background: var(--played); } .req.to-pending .bg { background: #6b746e; }
+  .req.armed .bg .lab { transform: scale(1.18); }
   .req .fg { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 7px 10px; border-radius: 12px; border: 1px solid var(--line);
     background: var(--card); touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; transform: translateX(var(--dx, 0px)); }
   .req.dragging .fg { cursor: grabbing; }
@@ -125,7 +122,7 @@
   <input type="search" id="q" placeholder="חיפוש שיר, זמר או אורח" aria-label="חיפוש">
   <span class="upd muted" id="upd"></span>
 </div>
-<p class="hint muted">גוררים שורה <b>ימינה</b> לאישור ו<b>שמאלה</b> לדחייה. שיר שכבר הוחלט חוזר לממתינים בגרירה לצד השני. לחיצה על השורה פותחת את הפרטים.</p>
+<p class="hint muted">גרירה <b>ימינה</b> מקדמת צעד (ממתין ← אושר ← נוגן), גרירה <b>שמאלה</b> מחזירה צעד (נוגן ← אושר ← ממתין ← נדחה). לחיצה על השורה פותחת את הפרטים.</p>
 <main><div id="list"><p class="empty">טוען…</p></div></main>
 <div id="snack" class="snack hidden" role="status"><span id="snackText"></span><button type="button" id="snackUndo">ביטול</button></div>
 <div id="info" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
@@ -141,15 +138,15 @@
     </ul>
     <h3>מה עושים</h3>
     <ul>
-      <li><b>גרירה ימינה = אישור:</b> השורה נצבעת בירוק אצל כל האורחים.</li>
-      <li><b>גרירה שמאלה = דחייה:</b> השורה נצבעת באדום, ואי אפשר יותר לתת לשיר לב.</li>
-      <li><b>טעיתם?</b> מיד אחרי הגרירה מופיע למטה "ביטול". אחר כך: לחיצה על השורה ← "החזרה לממתינים". שיר שנדחה אפשר גם לגרור ימינה, ושיר שאושר לגרור שמאלה.</li>
-      <li><b>חזרה לממתינים בגרירה:</b> שיר שאושר שגוררים שוב ימינה, או שיר שנדחה שגוררים שוב שמאלה, חוזר לממתינים.</li>
+      <li><b>שרשרת המצבים:</b> נדחה ⟷ ממתין ⟷ אושר ⟷ נוגן. כל גרירה מזיזה את השיר צעד אחד, ומאחורי השורה כתוב לאן.</li>
+      <li><b>גרירה ימינה:</b> ממתין ← אושר (ירוק אצל האורחים) ← נוגן. שיר שנדחה חוזר ימינה לממתינים.</li>
+      <li><b>גרירה שמאלה:</b> נוגן ← אושר ← ממתין ← נדחה (אדום אצל האורחים).</li>
+      <li><b>טעיתם?</b> מיד אחרי הגרירה מופיע למטה "ביטול", ואפשר גם פשוט לגרור צעד אחורה.</li>
       <li>במחשב גוררים עם העכבר. בפרטים המלאים יש גם כפתורים, למי שנוח יותר ללחוץ.</li>
       <li><b>סינון, מיון וחיפוש:</b> מסמנים מה להציג: ממתינים, אושרו, נוגנו ונדחו, כל צירוף שרוצים ("הכול" מסמן את כולם, ולחיצה נוספת עליו מורידה את כל הסימונים). אפשר למיין לפי סטטוס (קודם מה שעוד לא סימנתם, אחר כך מה שאושר, מה שנוגן, ובסוף מה שנדחה) או לפי זמן (החדש למעלה). החיפוש מוצא שיר, זמר או שם של אורח.</li>
       <li><b>"נוגן":</b> בפרטים של שיר ממתין או מאושר יש כפתור "♪ נוגן". האורחים רואים שהשיר כבר נוגן, ומי שינסה לבקש אותו שוב יקבל הודעה שהוא כבר היה.</li>
       <li><b>"הבקשות פתוחות":</b> לחיצה סוגרת בקשות חדשות, למשל בזמן החופה. האורחים עדיין יכולים לתת לב. לחיצה נוספת פותחת שוב.</li>
-      <li><b>"סיור":</b> סיור קצר במסך, עם דוגמה חיה של גרירה. הוא נפתח לבד בפעם הראשונה, והכפתור פותח אותו שוב.</li>
+      <li><b>"סיור":</b> סיור קצר במסך, עם דוגמה חיה של הגרירה לאורך השרשרת. הוא נפתח לבד בפעם הראשונה, והכפתור פותח אותו שוב.</li>
     </ul>
     <h3>כדאי לדעת</h3>
     <ul>
@@ -160,6 +157,6 @@
     <button type="button" class="btn primary block ok" data-close>הבנתי</button>
   </div>
 </div>
-<script type="module" src="assets/dj.js?v=949cf390"></script>
+<script type="module" src="assets/dj.js?v=4c257462"></script>
 </body>
 </html>

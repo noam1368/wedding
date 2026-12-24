@@ -9,7 +9,7 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-24.11';
+const VERSION = '2026-12-24.12';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
@@ -786,7 +786,7 @@ function phList(p) {
       if (t) { try { o.thumb = JSON.parse(t); } catch (e) { /* בלי תמונה מוקטנת */ } }
       return o;
     }),
-    printed: mags.filter(m => m.status === 'printed').sort((a, b) => (a.printedAt < b.printedAt ? 1 : -1)).slice(0, 40).map(item),
+    printed: mags.filter(m => m.status === 'printed').sort((a, b) => (a.printedAt < b.printedAt ? 1 : -1)).map(item), // all of them, newest first (no pictures: light)
   };
 }
 

@@ -1,5 +1,5 @@
-import { $, esc, api, toast, every, time, keyFromHash, demoBar, DEMO, store, sleep, setupInfo, normText } from './core.js?v=949cf390';
-import { setupTour, loop } from './tour.js?v=949cf390';
+import { $, esc, api, toast, every, time, keyFromHash, demoBar, DEMO, store, sleep, setupInfo, normText } from './core.js?v=4c257462';
+import { setupTour, loop } from './tour.js?v=4c257462';
 
 const key = keyFromHash();
 setupInfo();
@@ -79,11 +79,11 @@ function render() {
   $('#qInfo').textContent = query ? shown.length + ' מתוך ' + q.length + ' בתור' : '';
   $('#count').textContent = q.length + ' בתור · ' + data.printed.length + (data.printed.length === 40 ? '+' : '') + ' הודפסו';
   document.title = (q.length ? '(' + q.length + ') ' : '') + 'תור מגנטים';
-  $('#printedTitle').textContent = 'הודפסו לאחרונה (' + data.printed.length + ')';
+  $('#printedTitle').textContent = 'הודפסו (' + data.printed.length + ')';
+  // every printed magnet, newest first, as light rows (no pictures, so a long list costs nothing)
   $('#printed').innerHTML = data.printed.filter(matches).map(m => {
-    const t = thumbs.get(m.id);
-    return '<div class="prow">' + (t ? '<img class="thumb" alt="" src="' + t + '">' : '<span class="thumb"></span>') +
-      '<div class="mid"><b>' + esc(m.name) + '</b> <span class="muted small">הודפס ב-' + time(m.printedAt) + '</span></div>' +
+    return '<div class="prow"><div class="mid"><b>' + esc(m.name) + '</b> <span class="muted small">הודפס ב-' + time(m.printedAt) +
+      ' · נשלח ב-' + time(m.at) + '</span></div>' +
       '<button type="button" class="btn small" data-set="waiting" data-id="' + esc(m.id) + '">החזרה לתור</button></div>';
   }).join('') || '<p class="empty">עוד לא הודפסו מגנטים.</p>';
   const f = $('#folder');
@@ -371,12 +371,14 @@ function tourSteps() {
     { el: () => document.querySelector('#queue .mcard') || $('#queue'), title: 'התור', demo: cardDemo,
       html: '<ul><li>כל תמונה שאורח שולח מגיעה לכאן באיכות המקורית. המסך מתעדכן לבד.</li><li>המספר בעיגול הוא המקום בתור, והעיגול הירוק הוא הבאה בתור.</li><li>התור הוגן: התמונה הראשונה של כל אורח לפני השנייה של מישהו אחר.</li></ul>' },
     { el: '.bar2 .in', title: 'בחירה והורדה',
-      html: '<ul><li>לחיצה על כרטיס מסמנת אותו. <kbd>Shift</kbd> עם לחיצה מסמן רצף, ו"בחירת הכל" מסמן את כל התור.</li><li><b>"הורדת המסומנות"</b> מוריד כל תמונה כקובץ נפרד באיכות המקורית. ב-Chrome בוחרים תיקייה בפעם הראשונה, ומאז הכול נשמר בה.</li><li>מה שכבר הורדת מסומן <b>"כבר ירדה ✓"</b>, בכל מכשיר שלך. <b>"שעוד לא ירדו"</b> מסמן רק את החדשות, <b>"שכבר ירדו"</b> את מה שירד (כדי לסמן יחד כמודפסות), ואם תבחר משהו שכבר ירד, המסך ישאל לפני שמוריד שוב.</li></ul>' },
+      html: '<ul><li>לחיצה על כרטיס מסמנת אותו. <kbd>Shift</kbd> עם לחיצה מסמן רצף, ו"בחירת הכל" מסמן את כל התור.</li><li><b>"הורדת המסומנות"</b> מוריד כל תמונה כקובץ נפרד באיכות המקורית, 6 בבת אחת. ב-Chrome בוחרים תיקייה בפעם הראשונה, ומאז הכול נשמר בה.</li></ul>' },
+    { el: '.selgrp', title: 'מה כבר ירד', demo: cardDemo,
+      html: '<ul><li>תמונה שכבר הורדת מסומנת <b>"כבר ירדה ✓"</b> עם השעה, בכל מכשיר שלך, והכפתור <b>"הורדה ✓"</b> שלה ירוק. הוא עדיין מוריד שוב אם צריך, אחרי שאלה קטנה.</li><li><b>"שעוד לא ירדו"</b> מסמן רק את החדשות, כדי להוריד אותן בלחיצה אחת.</li><li><b>"שכבר ירדו"</b> מסמן את כל מה שירד, כדי לסמן אותן יחד כמודפסות.</li></ul>' },
     { el: '#q', title: 'חיפוש לפי שם', html: '<p>אורח שואל מה עם המגנט שלו? כותבים כאן את השם שלו ורואים רק את התמונות שלו, ואיפה הן בתור.</p>' },
     { el: '#printBtn', title: 'אחרי ההדפסה',
       html: '<p>מסמנים את מה שהודפס ולוחצים כאן (או <b>"הודפס ✓"</b> בכרטיס עצמו). האורח מקבל בטלפון הודעה שהמגנט מוכן ושאפשר לבוא לאסוף.</p>' },
     { el: '#printedBox', title: 'טעות? אין בעיה',
-      html: '<p>ב"הודפסו לאחרונה" שבתחתית המסך יש <b>"החזרה לתור"</b>.</p>' },
+      html: '<p>בתחתית המסך, ב<b>"הודפסו"</b>, יש רשימה של כל המגנטים שהודפסו, החדשים למעלה, ולכל אחד <b>"החזרה לתור"</b>.</p>' },
     { el: '#soundBtn', title: 'צליל לתמונה חדשה', html: '<p>צפצוף קצר בכל פעם שמגיעה תמונה, כדי שלא תצטרך להסתכל על המסך כל הזמן.</p>' },
     { el: '#openBtn', title: 'עצירת קבלת תמונות',
       html: '<p>נגמר הנייר או שצריך הפסקה? לחיצה כאן עוצרת תמונות חדשות, ולחיצה נוספת פותחת שוב.</p>' },
@@ -398,10 +400,10 @@ function cardDemo(box) {
   };
   const tap = () => { finger.classList.add('press'); setTimeout(() => finger.classList.remove('press'), 180); };
   return loop(7000, [
-    [0, () => { c.className = 'mcard next'; tick.checked = false; gotEl.classList.add('hidden'); finger.style.transition = 'none'; at($('.img', box)); void finger.offsetWidth; finger.style.transition = ''; cap.textContent = 'לחיצה על הכרטיס…'; }],
+    [0, () => { c.className = 'mcard next'; tick.checked = false; gotEl.classList.add('hidden'); $('.dl', box).classList.remove('was'); $('.dl', box).textContent = 'הורדה'; finger.style.transition = 'none'; at($('.img', box)); void finger.offsetWidth; finger.style.transition = ''; cap.textContent = 'לחיצה על הכרטיס…'; }],
     [700, () => { tap(); c.classList.add('on'); tick.checked = true; cap.textContent = 'מסומן'; }],
     [1500, () => at($('.dl', box))],
-    [2300, () => { tap(); gotEl.classList.remove('hidden'); cap.textContent = 'ירד למחשב, ומסומן ✓'; }],
+    [2300, () => { tap(); gotEl.classList.remove('hidden'); const d = $('.dl', box); d.classList.add('was'); d.textContent = 'הורדה ✓'; cap.textContent = 'ירד למחשב, ומסומן ✓'; }],
     [3400, () => at($('.done', box))],
     [4200, () => { tap(); cap.textContent = 'הודפס! האורח מקבל הודעה לבוא לאסוף'; }],
     [4600, () => { c.classList.add('gone'); at($('.done', box), false); }],
