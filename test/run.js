@@ -168,6 +168,33 @@ test('book: a guest edits only their own blessing', () => {
   w.err({ action: 'rebless', ...B, id: r.id, text: 'שלי עכשיו' }, 'no_blessing');
   w.err({ action: 'rebless', ...A, id: r.id, text: '' }, 'empty');
 });
+test('a stuck lock: songs, magnets and the DJ still work, a blessing waits', () => {
+  const w = world();
+  const g = w.ok({ action: 'register', name: 'דנה', phone: '0521111111' });
+  const G = { guestId: g.guestId, token: g.token };
+  w.ctx.GasMock.lockStuck = true;
+  const s = w.ok({ action: 'addSong', ...G, title: 'שיר בזמן תקיעה' });
+  const st = w.ok({ action: 'startUpload', ...G, kind: 'magnet', name: 'a.jpg', size: 1000, mime: 'image/jpeg' });
+  const f = w.ctx.GasMock.completeSession(st.sessionUrl);
+  w.ok({ action: 'finishUpload', ...G, uploadId: st.uploadId, fileId: f.id });
+  w.ok({ action: 'djSet', key: w.prop('DJ_KEY'), songId: s.songId, status: 'played' });
+  assert.strictEqual(w.call({ action: 'bless', ...G, slot: 0, text: 'מזל טוב' }).error, 'busy');
+  w.ctx.GasMock.lockStuck = false;
+  assert.strictEqual(w.ok({ action: 'myStatus', ...G }).magnets.length, 1);
+  assert.strictEqual(w.ok({ action: 'songs' }).songs.find(x => x.id === s.songId).s, 'played');
+});
+test('removing a song empties its row and keeps the other rows in place', () => {
+  const w = world();
+  const g = w.ok({ action: 'register', name: 'דנה', phone: '0521111111' });
+  const G = { guestId: g.guestId, token: g.token };
+  const a = w.ok({ action: 'addSong', ...G, title: 'ראשון' }), b = w.ok({ action: 'addSong', ...G, title: 'שני' });
+  w.ok({ action: 'unsong', ...G, songId: a.songId });
+  w.ok({ action: 'djSet', key: w.prop('DJ_KEY'), songId: b.songId, status: 'approved' });
+  const list = w.ok({ action: 'songs' }).songs;
+  assert.deepStrictEqual(list.map(x => x.t + ':' + x.s), ['שני:approved']);
+  const c = w.ok({ action: 'addSong', ...G, title: 'שלישי' });
+  assert.strictEqual(w.ok({ action: 'songs' }).songs.length, 2, c.songId);
+});
 test('book: a long blessing takes a whole free page', () => {
   const w = world();
   const g = [1, 2, 3].map(i => w.ok({ action: 'register', name: 'אורח ' + i, phone: '052100000' + i }));

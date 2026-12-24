@@ -303,7 +303,7 @@
           },
         }),
       };
-      root.LockService = { getScriptLock: () => ({ tryLock: () => true, waitLock() {}, releaseLock() {} }) };
+      root.LockService = { getScriptLock: () => ({ tryLock: () => !root.GasMock.lockStuck, waitLock() {}, releaseLock() {} }) }; // GasMock.lockStuck: as if another run holds the lock
       root.Utilities = {
         getUuid: () => (root.crypto && root.crypto.randomUUID ? root.crypto.randomUUID() : uid(8) + '-' + uid(4) + '-' + uid(4) + '-' + uid(4) + '-' + uid(12)),
         base64Decode: b64decode,

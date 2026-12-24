@@ -9,7 +9,7 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-24.7';
+const VERSION = '2026-12-24.8';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
@@ -228,9 +228,19 @@ function cacheDel(k) {
   try { CacheService.getScriptCache().remove(k); } catch (e) { /* לא חשוב */ }
 }
 
-function locked(fn) {
+// The lock keeps writes in order. In the load test one run held it for about 6 minutes, and every write in that
+// time got "busy". A write that stays correct without the lock (orElse: adding a row, or updating one row of its
+// own) waits 15 seconds and then goes ahead without it, so photos, magnets, songs and the DJ's and the
+// photographer's work are never lost. A blessing still needs the lock (two guests must not get the same place).
+function locked(fn, orElse) {
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(20000)) fail('busy', 'השרת עמוס כרגע, נסו שוב בעוד רגע');
+  if (!lock.tryLock(orElse ? 15000 : 20000)) {
+    if (!orElse) fail('busy', 'השרת עמוס כרגע, נסו שוב בעוד רגע');
+    logError('nolock:' + ACTION, '', 'ran without the lock');
+    const out = fn();
+    SpreadsheetApp.flush();
+    return out;
+  }
   const t0 = Date.now();
   let t1 = 0;
   try {
@@ -302,6 +312,10 @@ function rowValues(t, o) { return keysOf(t).map(k => (o[k] == null ? '' : String
 
 function addRow(t, o) { tableSheet(t).appendRow(rowValues(t, o)); }
 
+// a row is emptied, never deleted: rows below keep their numbers, so a write that runs without the lock
+// (see locked) can never land on the wrong row. rows() skips empty rows.
+function clearRow(t, o) { tableSheet(t).getRange(o._row, 1, 1, keysOf(t).length).clearContent(); }
+
 function setRow(t, o) { tableSheet(t).getRange(o._row, 1, 1, keysOf(t).length).setValues([rowValues(t, o)]); }
 
 // ---------------------------------------------------------------------------
@@ -350,7 +364,7 @@ function register(p) {
       addRow('guests', g);
     }
     return { guestId: g.id, token: g.token, name: g.name };
-  });
+  }, true);
 }
 
 // ---------------------------------------------------------------------------
@@ -408,7 +422,7 @@ function addSong(p) {
     }
     cacheDel('songs');
     return { songId: s.id, existed, own: s.guestId === g.id, status: s.status || 'pending' };
-  });
+  }, true);
 }
 
 function vote(p) {
@@ -437,12 +451,11 @@ function unsong(p) {
     if (!song) return { removed: true, existed: false }; // כבר הוסר (לחיצה כפולה)
     if (song.guestId !== g.id) fail('not_yours', 'אפשר להסיר רק שיר שביקשתם');
     if ((song.status || 'pending') !== 'pending') fail('decided', 'DJ שוהם כבר החליטה על השיר הזה, אז הוא נשאר 😉');
-    const vs = tableSheet('votes');
-    rows('votes').filter(v => v.songId === song.id).map(v => v._row).sort((a, b) => b - a).forEach(r => vs.deleteRow(r));
-    tableSheet('songs').deleteRow(song._row);
+    rows('votes').filter(v => v.songId === song.id).forEach(clearRow.bind(null, 'votes'));
+    clearRow('songs', song);
     cacheDel('songs');
     return { removed: true, existed: true };
-  });
+  }, true);
 }
 
 // ---------------------------------------------------------------------------
@@ -615,7 +628,7 @@ function finishUpload(p) {
     addRow('photos', ph);
     if (share) cacheDel('gallery');
     return { id: ph.id, share };
-  });
+  }, true);
   // a photo for the gallery: everyone with the link may see it (like the photos of the blessing book)
   if (out.share) { try { shareAnyone(file.id); } catch (e) { out.shareFailed = true; } }
   out.fileId = file.id;
@@ -695,7 +708,7 @@ function djSet(p) {
     setRow('songs', s);
     cacheDel('songs');
     return { status: st };
-  });
+  }, true);
 }
 
 // The status column only accepts the values in TABLES. A sheet made before "played" existed still has the old
@@ -774,7 +787,7 @@ function phSet(p) {
     });
     if (!out.length) fail('no_magnet', 'המגנט לא נמצא');
     return out;
-  });
+  }, true);
   let moved = 0;
   changed.forEach(m => { if (moveMagnet(m.fileId, st)) moved++; });
   return { status: st, count: changed.length, moved: moved === changed.length, movedCount: moved };
@@ -899,7 +912,7 @@ function rebless(p) {
   const text = cleanText(p.text, CFG.MAX_BLESSING_CHARS);
   const signature = clean(p.signature, 40) || g.name;
   const font = fontsOf(p.font);
-  return locked(() => {
+  const out = locked(() => {
     const b = rows('blessings').find(x => x.id === p.id && x.guestId === g.id && (x.status || 'visible') !== 'deleted');
     if (!b) fail('no_blessing', 'הברכה לא נמצאה');
     let fileId = '', mediaType = '';
@@ -909,14 +922,16 @@ function rebless(p) {
       if (!ph) fail('no_file', 'הקובץ לא נמצא. נסו לצרף אותו שוב');
       fileId = ph.fileId;
       mediaType = /^video\//.test(ph.mime) ? 'video' : 'image';
-      shareAnyone(fileId);
     }
     if (!text && !fileId) fail('empty', 'כתבו ברכה או צרפו תמונה');
     Object.assign(b, { text, font, signature, fileId, mediaType });
     setRow('blessings', b);
     cacheDel('book_n');
-    return { id: b.id, slot: Number(b.slot) };
+    return { id: b.id, slot: Number(b.slot), fileId };
   });
+  if (out.fileId) { try { shareAnyone(out.fileId); } catch (e) { /* the book shows it once it is shared */ } }
+  delete out.fileId;
+  return out;
 }
 
 function bless(p) {
@@ -988,7 +1003,7 @@ function unbless(p) {
     setRow('blessings', b);
     cacheDel('book_n');
     return { deleted: true };
-  });
+  }, true);
 }
 
 // ---------------------------------------------------------------------------
