@@ -1,8 +1,8 @@
 // The blessing book on the guest page: everyone reads everyone's blessings, page by page,
 // and writes theirs in a free place. Two places on each page. Photos and videos are kept in Drive.
-import { mountVideo, setVideoKey } from './player.js?v=894308fe';
-import { PageFlip } from './vendor/page-flip.module.js?v=894308fe';
-import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep, readNow } from './core.js?v=894308fe';
+import { mountVideo, setVideoKey } from './player.js?v=8b0ad4fc';
+import { PageFlip } from './vendor/page-flip.module.js?v=8b0ad4fc';
+import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep, readNow, filePicker } from './core.js?v=8b0ad4fc';
 
 const PER_PAGE = 2;
 // the shape of the book: wide (landscape, the two places side by side) or tall (portrait, one above the other)
@@ -681,8 +681,8 @@ export function initBook(h) {
   });
   $('#blessSig').addEventListener('input', saveDraft);
   if (/Android/i.test(navigator.userAgent)) $('#blessFile').accept = 'image/*,video/*'; // the general photo picker (see the magnet)
-  $('#blessPick').addEventListener('click', () => $('#blessFile').click());
-  $('#blessFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; pickMedia(f); });
+  const openBlessFile = filePicker('blessFile', files => pickMedia(files[0]));
+  $('#blessPick').addEventListener('click', openBlessFile);
 
   $('#bview').addEventListener('click', e => {
     if (e.target.id === 'bview' || e.target.closest('[data-close]')) { closeView(); return; }

@@ -9,7 +9,7 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-24.5';
+const VERSION = '2026-12-24.6';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
@@ -114,15 +114,21 @@ const ACTIONS = {
   book: bookList, bless, rebless, unbless,
 };
 
+let ACTION = '';
 function route(p) {
   const fn = Object.prototype.hasOwnProperty.call(ACTIONS, p.action) ? ACTIONS[p.action] : null;
   if (!fn) return { ok: false, error: 'unknown_action', message: 'פעולה לא מוכרת' };
+  ACTION = p.action;
+  const t0 = Date.now();
   try {
     const out = fn(p) || {};
     out.ok = true;
+    const ms = Date.now() - t0;
+    if (ms > 25000) logError('slow:' + p.action, p.guestId, ms + 'ms');
     return out;
   } catch (err) {
     const code = err.code || 'server_error';
+    if (code === 'busy') logError('busy:' + p.action, p.guestId, 'waited ' + (Date.now() - t0) + 'ms');
     if (!err.code || code === 'drive_error') logError(p.action, p.guestId, err);
     return { ok: false, error: code, message: err.code ? err.message : 'שגיאה בשרת, נסו שוב' };
   }
@@ -224,12 +230,18 @@ function cacheDel(k) {
 function locked(fn) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) fail('busy', 'השרת עמוס כרגע, נסו שוב בעוד רגע');
+  const t0 = Date.now();
+  let t1 = 0;
   try {
     const out = fn();
+    t1 = Date.now();
     SpreadsheetApp.flush();
     return out;
   } finally {
     lock.releaseLock();
+    // who holds the lock for long, and where (the work or the flush): for the "busy" minutes seen in the load test
+    const ms = Date.now() - t0;
+    if (ms > 8000) { try { logError('slow_lock:' + ACTION, '', 'held ' + ms + 'ms (work ' + ((t1 || Date.now()) - t0) + 'ms)'); } catch (e) { /* */ } }
   }
 }
 

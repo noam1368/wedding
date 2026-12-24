@@ -1,5 +1,5 @@
 // Shared code for all the pages: talking to the script, demo mode, uploads, small UI helpers.
-import { CONFIG } from './config.js?v=894308fe';
+import { CONFIG } from './config.js?v=8b0ad4fc';
 
 export { CONFIG };
 export const DEMO = !CONFIG.API || new URLSearchParams(location.search).has('demo');
@@ -61,8 +61,8 @@ function demoPost(p) { return JSON.parse(doPost({ postData: { contents: JSON.str
 export function demo() {
   if (!demoReady) {
     demoReady = (async () => {
-      await loadScript(ROOT + 'gas/mock.js?v=894308fe');
-      await loadScript(ROOT + 'gas/Code.js?v=894308fe');
+      await loadScript(ROOT + 'gas/mock.js?v=8b0ad4fc');
+      await loadScript(ROOT + 'gas/Code.js?v=8b0ad4fc');
       let saved = null;
       try { saved = JSON.parse(localStorage.getItem('w_demo_world') || 'null'); } catch { /* */ }
       // new sample content (like the blessing book): start the demo over, once
@@ -306,14 +306,31 @@ const viaScript = () => (Date.now() - (Number(store.get('viaScriptAt')) || 0) < 
 // switches to the slower way through the script and remembers that on this phone.
 // Android sometimes hands over a photo that is not readable yet (still coming from the cloud, like Google Photos)
 // or stops being readable mid-upload. Read it into memory once, retrying for a few seconds.
-export async function readNow(file, maxMb = 80) {
+// Some Android phones (seen on Android 10) refuse arrayBuffer() on a picked photo but still let it be drawn,
+// so a photo can be rebuilt from its pixels as a full-size JPEG (image: true).
+const readFR = file => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error || new Error('read')); r.readAsArrayBuffer(file); });
+async function redraw(file) {
+  const b = await createImageBitmap(file);
+  const c = document.createElement('canvas'); c.width = b.width; c.height = b.height;
+  c.getContext('2d').drawImage(b, 0, 0); b.close && b.close();
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.95));
+  if (!blob) throw new Error('redraw');
+  return new File([blob], (file.name || 'photo').replace(/\.[a-z0-9]+$/i, '') + '.jpg', { type: 'image/jpeg', lastModified: file.lastModified });
+}
+export async function readNow(file, maxMb = 80, { image = false } = {}) {
   if (!file || file.size > maxMb * 1048576) return file;
   let last;
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 4; i++) {
     try {
       const buf = await file.arrayBuffer();
       return new File([buf], file.name || 'photo.jpg', { type: file.type, lastModified: file.lastModified });
-    } catch (e) { last = e; await sleep(1200 * (i + 1)); }
+    } catch (e) { last = e; }
+    try {
+      const buf = await readFR(file);
+      return new File([buf], file.name || 'photo.jpg', { type: file.type, lastModified: file.lastModified });
+    } catch (e) { last = e; }
+    if (image || /^image\//.test(file.type)) { try { return await redraw(file); } catch (e) { last = e; } }
+    await sleep(900 * (i + 1));
   }
   throw new ApiError('file_unreadable', 'לא הצלחתי לקרוא את הקובץ מהטלפון. אם הוא שמור רק בענן (למשל Google Photos), פתחו אותו פעם אחת בגלריה ונסו שוב' + (last && last.name ? ' (' + last.name + ')' : ''));
 }
@@ -461,4 +478,46 @@ export function setupInfo(seenKey) {
   modal.addEventListener('click', e => { if (e.target === modal || e.target.closest('[data-close]')) close(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !modal.classList.contains('hidden')) close(); });
   if (!store.get(seenKey)) open();
+}
+
+// ---- the phone's back button closes the window on top first ------------------------------
+// Every pop-up (.sheet, the gallery viewer) gets a history step while it is open. Back closes it
+// (by a click on its background, as each pop-up already handles), instead of leaving the page.
+export function backClosesPopups(selector = '.sheet, .galview') {
+  const open = [];
+  let ignore = 0;
+  const wanted = [];
+  const isOpen = el => !el.classList.contains('hidden');
+  const push = el => { history.pushState({ popup: el.id }, ''); };
+  const watch = el => new MutationObserver(() => {
+    const now = isOpen(el), at = open.indexOf(el);
+    if (now && at < 0) { open.push(el); if (ignore) wanted.push(el); else push(el); }
+    if (!now && at >= 0) {
+      open.splice(at, 1);
+      if (history.state && history.state.popup === el.id) { ignore++; history.back(); }
+    }
+  }).observe(el, { attributes: true, attributeFilter: ['class'] });
+  document.querySelectorAll(selector).forEach(watch);
+  addEventListener('popstate', () => {
+    if (ignore) { ignore--; if (!ignore) { wanted.splice(0).forEach(el => { if (isOpen(el)) push(el); }); } return; }
+    const el = open[open.length - 1];
+    if (!el) return;
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    if (isOpen(el)) push(el); // it could not close now (sending), so it keeps its step
+    else open.splice(open.indexOf(el), 1);
+  });
+}
+
+// A file input that is replaced before every use: some phones ignore a second click() on the same one.
+export function filePicker(id, onFiles) {
+  const fresh = () => {
+    const old = document.getElementById(id);
+    const el = old.cloneNode(false);
+    el.value = '';
+    el.addEventListener('change', e => { const files = [...e.target.files]; onFiles(files); });
+    old.replaceWith(el);
+    return el;
+  };
+  fresh();
+  return () => fresh().click();
 }

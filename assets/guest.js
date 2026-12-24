@@ -1,9 +1,9 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
-  ringHtml, setRing, sleep, DEMO, readNow,
-} from './core.js?v=894308fe';
-import { mountVideo, setVideoKey } from './player.js?v=894308fe';
-import { initBook, enterBook, videoInfo } from './book.js?v=894308fe';
+  ringHtml, setRing, sleep, DEMO, readNow, backClosesPopups, filePicker,
+} from './core.js?v=8b0ad4fc';
+import { mountVideo, setVideoKey } from './player.js?v=8b0ad4fc';
+import { initBook, enterBook, videoInfo } from './book.js?v=8b0ad4fc';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לאלבום', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
@@ -122,9 +122,10 @@ let active = 0;
 const PARALLEL = 2;
 let seq = 0;
 
+let openPhotos = () => {};
 $('#pickPhotosBtn').addEventListener('click', () => {
   if (!needGuest(() => toast('עכשיו אפשר לבחור תמונות וסרטונים'))) return;
-  $('#pickPhotos').click();
+  openPhotos();
 });
 const isVideo = f => /^video\//.test(f.type || '') || /\.(mov|mp4|m4v|3gp|webm|mkv)$/i.test(f.name || '');
 const videoFree = () => Date.now() >= Date.parse((CONFIG.VIDEO || {}).freeFrom || '2100-01-01');
@@ -146,9 +147,7 @@ function askShare() {
     $('#shareYes').focus();
   });
 }
-$('#pickPhotos').addEventListener('change', async e => {
-  const files = [...e.target.files];
-  e.target.value = '';
+openPhotos = filePicker('pickPhotos', async files => {
   if (!files.length) return;
   const share = await askShare();
   if (share === null) return; // closed without choosing: nothing is sent
@@ -273,18 +272,22 @@ function magFull() {
 $('#pickMagBtn').addEventListener('click', () => {
   if (!needGuest(() => toast('עכשיו אפשר לבחור תמונה'))) return;
   if (magWaiting >= magMax) { magFull(); loadMagnets(); return; }
-  $('#pickMag').click();
+  openMag();
 });
 // Android: a picker for "image/jpeg" only opens the files app, whose photos can stop being readable after the
 // first read. The general photo picker (like in "photos for the album", which works) does not have this.
 // iPhone keeps "image/jpeg", so Safari turns HEIC into JPEG for printing.
 if (/Android/i.test(navigator.userAgent)) $('#pickMag').accept = 'image/*';
-$('#pickMag').addEventListener('change', async e => {
-  const picked = e.target.files[0] || null;
-  e.target.value = '';
+let magPick = 0;
+const openMag = filePicker('pickMag', async files => {
+  const picked = files[0] || null;
   if (!picked) return;
+  const my = ++magPick; // a newer pick wins (some phones send the same pick twice)
   // read the photo into memory right away, before anything else touches it
-  try { magFile = await readNow(picked, 60); } catch (err) { magFile = null; reportErr('magnet-pick', err, picked); handleErr(err); return; }
+  let f;
+  try { f = await readNow(picked, 60, { image: true }); } catch (err) { if (my !== magPick) return; magFile = null; reportErr('magnet-pick', err, picked); handleErr(err); return; }
+  if (my !== magPick) return;
+  magFile = f;
   const pv = await thumbOf(magFile, 1000, 0.85);
   $('#magImg').src = pv ? pv.url : '';
   $('#magImg').alt = pv ? 'התמונה שנבחרה' : (magFile.name || 'התמונה שנבחרה');
@@ -643,6 +646,7 @@ $('#themeBtn').addEventListener('click', () => {
 paintTheme();
 
 // ---- start ----------------------------------------------------------------------
+backClosesPopups();
 // after Noam resets the system, this phone forgets the old guest and what it sent
 async function checkReset() {
   try {
