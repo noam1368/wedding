@@ -1,5 +1,5 @@
 // Shared code for all the pages: talking to the script, demo mode, uploads, small UI helpers.
-import { CONFIG } from './config.js?v=a9ecab7c';
+import { CONFIG } from './config.js?v=894308fe';
 
 export { CONFIG };
 export const DEMO = !CONFIG.API || new URLSearchParams(location.search).has('demo');
@@ -61,8 +61,8 @@ function demoPost(p) { return JSON.parse(doPost({ postData: { contents: JSON.str
 export function demo() {
   if (!demoReady) {
     demoReady = (async () => {
-      await loadScript(ROOT + 'gas/mock.js?v=a9ecab7c');
-      await loadScript(ROOT + 'gas/Code.js?v=a9ecab7c');
+      await loadScript(ROOT + 'gas/mock.js?v=894308fe');
+      await loadScript(ROOT + 'gas/Code.js?v=894308fe');
       let saved = null;
       try { saved = JSON.parse(localStorage.getItem('w_demo_world') || 'null'); } catch { /* */ }
       // new sample content (like the blessing book): start the demo over, once
@@ -286,13 +286,13 @@ function putDirect(url, file, mime, onProgress) {
   });
 }
 
-async function putProxy(start, file, onProgress) {
+async function putProxy(start, file, onProgress, who) {
   const size = start.chunk || 1572864;
   let offset = 0;
   while (offset < file.size) {
     const part = file.slice(offset, Math.min(offset + size, file.size));
     const data = await blobToBase64(part);
-    const r = await api('uploadChunk', { ...creds(), uploadId: start.uploadId, offset, data }, { retries: 2, timeout: 180000 });
+    const r = await api('uploadChunk', { ...(who || creds()), uploadId: start.uploadId, offset, data }, { retries: 2, timeout: 180000 });
     if (r.done) { onProgress && onProgress(1); return r.fileId; }
     offset = r.next || offset + part.size;
     onProgress && onProgress(offset / file.size);
@@ -328,12 +328,13 @@ export async function upload(file, kind, opts = {}) {
   }
 }
 
-async function uploadSteps(file, kind, { onProgress, thumb, share } = {}, at) {
+async function uploadSteps(file, kind, { onProgress, thumb, share, who } = {}, at) {
+  const C = () => who || creds(); // who: the guest to upload as (the load test runs several guests at once)
   const t0 = performance.now();
   file = await readNow(file);
   at('start');
   const mime = mimeOf(file);
-  const begin = () => api('startUpload', { ...creds(), kind, name: file.name, size: file.size, mime, origin: location.origin });
+  const begin = () => api('startUpload', { ...C(), kind, name: file.name, size: file.size, mime, origin: location.origin });
   let start = await begin();
   let fileId = null;
   let mode = 'direct';
@@ -344,7 +345,7 @@ async function uploadSteps(file, kind, { onProgress, thumb, share } = {}, at) {
     saveDemo();
   } else if (viaScript()) {
     mode = 'proxy'; at('proxy');
-    fileId = await putProxy(start, file, onProgress);
+    fileId = await putProxy(start, file, onProgress, C());
   } else {
     try {
       at('direct');
@@ -352,7 +353,7 @@ async function uploadSteps(file, kind, { onProgress, thumb, share } = {}, at) {
     } catch (e) {
       // The bytes may have arrived even if the browser could not read Drive's answer.
       try {
-        const fin = await api('finishUpload', { ...creds(), uploadId: start.uploadId, mode: 'direct', thumb, share: !!share });
+        const fin = await api('finishUpload', { ...C(), uploadId: start.uploadId, mode: 'direct', thumb, share: !!share });
         return { ...fin, mode: 'direct', ms: performance.now() - t0 };
       } catch (e2) {
         if (e2.code !== 'not_found') throw e2;
@@ -363,11 +364,11 @@ async function uploadSteps(file, kind, { onProgress, thumb, share } = {}, at) {
       mode = 'proxy'; at('proxy-start');
       start = await begin();
       at('proxy');
-      fileId = await putProxy(start, file, onProgress);
+      fileId = await putProxy(start, file, onProgress, C());
     }
   }
   at('finish');
-  const fin = await api('finishUpload', { ...creds(), uploadId: start.uploadId, fileId, mode, thumb, share: !!share }, { retries: 2 });
+  const fin = await api('finishUpload', { ...C(), uploadId: start.uploadId, fileId, mode, thumb, share: !!share }, { retries: 2 });
   return { ...fin, mode, ms: performance.now() - t0 };
 }
 
