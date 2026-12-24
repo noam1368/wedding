@@ -2,7 +2,7 @@
 // Each step lights up one part of the real screen and explains it in a small card next to it.
 // Some steps also play a small live example inside the card (a row being dragged, a card being picked).
 // It opens by itself on the first visit on a device, and the "סיור" button in the header opens it again.
-import { $, store } from './core.js?v=0fb9171e';
+import { $, store } from './core.js?v=39d1b78c';
 
 let layer = null, hole = null, card = null;
 let steps = [], at = 0, onEnd = null, stopDemo = null, raf = 0, keyHandler = null;

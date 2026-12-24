@@ -328,3 +328,7 @@ body.dark .bgdeco img { opacity: .45; }
   border: 2px solid currentColor; background: transparent; color: inherit; font-size: 15px; }
 .tourbtn svg { width: 16px; height: 16px; fill: currentColor; }
 @media (prefers-reduced-motion: reduce) { .tour-hole, .tour-card, .tour-finger { transition: none; } }
+
+/* a window is open (backClosesPopups): the page behind it stays still, and scrolling inside the window never spills over to it */
+html.popup-open, html.popup-open body { overflow: hidden; }
+.sheet, .sheet > .panel, .galview { overscroll-behavior: contain; }

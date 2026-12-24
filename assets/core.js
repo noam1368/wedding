@@ -1,5 +1,5 @@
 // Shared code for all the pages: talking to the script, demo mode, uploads, small UI helpers.
-import { CONFIG } from './config.js?v=0fb9171e';
+import { CONFIG } from './config.js?v=39d1b78c';
 
 export { CONFIG };
 export const DEMO = !CONFIG.API || new URLSearchParams(location.search).has('demo');
@@ -61,8 +61,8 @@ function demoPost(p) { return JSON.parse(doPost({ postData: { contents: JSON.str
 export function demo() {
   if (!demoReady) {
     demoReady = (async () => {
-      await loadScript(ROOT + 'gas/mock.js?v=0fb9171e');
-      await loadScript(ROOT + 'gas/Code.js?v=0fb9171e');
+      await loadScript(ROOT + 'gas/mock.js?v=39d1b78c');
+      await loadScript(ROOT + 'gas/Code.js?v=39d1b78c');
       let saved = null;
       try { saved = JSON.parse(localStorage.getItem('w_demo_world') || 'null'); } catch { /* */ }
       // new sample content (like the blessing book): start the demo over, once
@@ -503,7 +503,10 @@ export function backClosesPopups(selector = '.sheet, .galview') {
     if (!isOpen(el)) open.splice(open.indexOf(el), 1);
     return el;
   };
+  // while a window is open the page behind it does not scroll (a swipe on the window used to scroll the tool under it)
+  const lock = () => document.documentElement.classList.toggle('popup-open', open.length > 0);
   const watch = el => new MutationObserver(() => {
+    queueMicrotask(lock);
     const now = isOpen(el), at = open.indexOf(el);
     if (now && at < 0) {
       if (!open.length) base = location.href;
