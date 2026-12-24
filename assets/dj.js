@@ -1,4 +1,4 @@
-import { $, esc, api, toast, every, time, keyFromHash, demoBar, normText, setupInfo } from './core.js?v=8b0ad4fc';
+import { $, esc, api, toast, every, time, keyFromHash, demoBar, normText, setupInfo } from './core.js?v=703a054f';
 
 const key = keyFromHash();
 setupInfo('infoSeenDj');
@@ -6,7 +6,17 @@ demoBar('<a href="index.html">דף האורחים</a> ·');
 let songs = [];
 let open = true;
 // the tab marked in the page is the starting tab, so the page and the script can never disagree
-let filter = (document.querySelector('[data-f][aria-pressed=true]') || {}).dataset?.f || 'all';
+// the filter: which states are shown (any mix). "הכול" is on exactly when all four are.
+const STATES = ['pending', 'approved', 'played', 'rejected'];
+let shown = (() => { try { const v = JSON.parse(localStorage.getItem('djShown')); if (Array.isArray(v)) return new Set(v.filter(x => STATES.includes(x))); } catch {} return new Set(STATES); })();
+const allShown = () => STATES.every(s => shown.has(s));
+function paintFilter() {
+  document.querySelectorAll('[data-f]').forEach(x => {
+    const f = x.getAttribute('data-f');
+    x.setAttribute('aria-pressed', String(f === 'all' ? allShown() : shown.has(f)));
+  });
+  try { localStorage.setItem('djShown', JSON.stringify([...shown])); } catch {}
+}
 let sortBy = (() => { try { const v = localStorage.getItem('djSort'); return v === 'time' ? 'time' : 'status'; } catch { return 'status'; } })();
 const seen = new Set();
 let first = true;
@@ -36,26 +46,23 @@ async function load() {
 
 function sorted() {
   const q = normText($('#q').value);
-  let list = songs.filter(s => filter === 'all' || s.s === filter);
+  let list = songs.filter(s => shown.has(s.s));
   if (q) list = list.filter(s => normText(s.t + ' ' + s.a + ' ' + s.by + ' ' + s.voters.join(' ')).includes(q));
   const rank = { pending: 0, approved: 1, played: 2, rejected: 3 };
   const oldest = (a, b) => (a.at < b.at ? -1 : 1);
   const newest = (a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0);
   return list.sort((a, b) => {
-    if (filter === 'all') {
-      if (sortBy === 'time') return newest(a, b);
-      if (rank[a.s] !== rank[b.s]) return rank[a.s] - rank[b.s]; // status: not marked yet, approved, rejected
-      return oldest(a, b);
-    }
-    if (a.s !== 'pending') return (a.d < b.d ? 1 : -1);
-    return oldest(a, b);
+    if (sortBy === 'time') return newest(a, b);
+    if (rank[a.s] !== rank[b.s]) return rank[a.s] - rank[b.s]; // status: not marked yet, approved, played, rejected
+    if (a.s !== 'pending') return (a.d < b.d ? 1 : -1); // decided: the latest decision first
+    return oldest(a, b); // waiting: the oldest request first
   });
 }
 function paintSort() {
-  $('#sortSeg').classList.toggle('hidden', filter !== 'all');
   document.querySelectorAll('[data-sort]').forEach(x => x.setAttribute('aria-pressed', String(x.getAttribute('data-sort') === sortBy)));
 }
 paintSort();
+paintFilter();
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 
@@ -92,7 +99,7 @@ function row(s) {
     '<div class="meta"><b dir="auto">' + esc(s.t) + '</b><span class="sub">' + (s.a ? '<span class="a" dir="auto">' + esc(s.a) + '</span><i class="dot">·</i>' : '') +
     '<span class="who"><span class="lbl">ביקש/ה: </span>' + esc(s.by) + ' · ' + time(s.at) + '</span></span></div>' +
     (isNew ? '<span class="new">חדש</span>' : '') +
-    (filter === 'all' && s.s !== 'pending' ? '<span class="st">' + ST_WORD[s.s] + '</span>' : '') +
+    (s.s !== 'pending' && shown.size > 1 ? '<span class="st">' + ST_WORD[s.s] + '</span>' : '') +
     '<button type="button" class="heart info" data-more="' + id + '" aria-expanded="' + open + '" aria-label="הפרטים של השיר"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
     (open ? more(s) : '') + '</div></div>';
 }
@@ -100,7 +107,7 @@ function row(s) {
 function render() {
   if (dragging) { redraw = true; return; }
   const list = sorted();
-  $('#list').innerHTML = list.length ? list.map(row).join('') : '<p class="empty">אין כאן בקשות כרגע.</p>';
+  $('#list').innerHTML = list.length ? list.map(row).join('') : '<p class="empty">' + (shown.size ? 'אין כאן בקשות כרגע.' : 'בחרי למעלה מה להציג.') + '</p>';
   songs.forEach(s => seen.add(s.id));
   first = false;
   const n = st => songs.filter(s => s.s === st).length;
@@ -114,9 +121,10 @@ function render() {
 document.addEventListener('click', async e => {
   const f = e.target.closest('[data-f]');
   if (f) {
-    filter = f.getAttribute('data-f');
-    document.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', String(x === f)));
-    paintSort(); render();
+    const k = f.getAttribute('data-f');
+    if (k === 'all') shown = new Set(STATES);
+    else if (shown.has(k)) shown.delete(k); else shown.add(k);
+    paintFilter(); render();
     return;
   }
   const so = e.target.closest('[data-sort]');

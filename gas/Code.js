@@ -9,7 +9,7 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-24.6';
+const VERSION = '2026-12-24.7';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
@@ -120,6 +120,7 @@ function route(p) {
   if (!fn) return { ok: false, error: 'unknown_action', message: 'פעולה לא מוכרת' };
   ACTION = p.action;
   const t0 = Date.now();
+  console.log('start ' + p.action); // shown in the executions list, also for a run that never ends
   try {
     const out = fn(p) || {};
     out.ok = true;
@@ -241,6 +242,7 @@ function locked(fn) {
     lock.releaseLock();
     // who holds the lock for long, and where (the work or the flush): for the "busy" minutes seen in the load test
     const ms = Date.now() - t0;
+    console.log('lock held ' + ms + 'ms by ' + ACTION + ' (work ' + ((t1 || Date.now()) - t0) + 'ms)');
     if (ms > 8000) { try { logError('slow_lock:' + ACTION, '', 'held ' + ms + 'ms (work ' + ((t1 || Date.now()) - t0) + 'ms)'); } catch (e) { /* */ } }
   }
 }

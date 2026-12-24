@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=8b0ad4fc">
+<link rel="stylesheet" href="assets/style.css?v=703a054f">
 <style>
   header.top { position: sticky; top: 0; z-index: 10; background: var(--band); color: var(--band-ink); padding: 12px 16px; }
   header.top .in { max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
@@ -22,6 +22,8 @@
   .seg { display: inline-flex; background: var(--card); border: 1.5px solid var(--line); border-radius: 999px; padding: 3px; }
   .seg button { border: 0; background: none; min-height: 40px; padding: 4px 14px; border-radius: 999px; font-weight: 700; cursor: pointer; }
   .seg button[aria-pressed=true] { background: var(--green); color: var(--on-green); }
+  /* the filter: any mix of states can be on; "הכול" is on when all of them are */
+  .filterseg button[data-f]:not([data-f=all])[aria-pressed=true]::before { content: '✓ '; }
   .tools input { flex: 1 1 200px; min-height: 44px; }
   .sortseg { align-items: center; }
   .sortseg .lbl { padding: 0 8px 0 4px; font-weight: 700; color: var(--muted); font-size: 14px; }
@@ -107,7 +109,7 @@
   <button type="button" class="openbtn" id="openBtn">הבקשות פתוחות</button>
 </div></header>
 <div class="tools">
-  <div class="seg" role="group" aria-label="סינון">
+  <div class="seg filterseg" role="group" aria-label="סינון: מה להציג">
     <button type="button" data-f="all" aria-pressed="true">הכול</button>
     <button type="button" data-f="pending" aria-pressed="false">ממתינים</button>
     <button type="button" data-f="approved" aria-pressed="false">אושרו</button>
@@ -143,7 +145,7 @@
       <li><b>טעיתם?</b> מיד אחרי הגרירה מופיע למטה "ביטול". אחר כך: לחיצה על השורה ← "החזרה לממתינים". שיר שנדחה אפשר גם לגרור ימינה, ושיר שאושר לגרור שמאלה.</li>
       <li><b>חזרה לממתינים בגרירה:</b> שיר שאושר שגוררים שוב ימינה, או שיר שנדחה שגוררים שוב שמאלה, חוזר לממתינים.</li>
       <li>במחשב גוררים עם העכבר. בפרטים המלאים יש גם כפתורים, למי שנוח יותר ללחוץ.</li>
-      <li><b>סינון, מיון וחיפוש:</b> הכול, ממתינים, אושרו או נדחו. ב"הכול" אפשר למיין לפי סטטוס (קודם מה שעוד לא סימנתם, אחר כך מה שאושר, מה שנוגן, ובסוף מה שנדחה) או לפי זמן (החדש למעלה). החיפוש מוצא שיר, זמר או שם של אורח.</li>
+      <li><b>סינון, מיון וחיפוש:</b> מסמנים מה להציג: ממתינים, אושרו, נוגנו ונדחו, כל צירוף שרוצים ("הכול" מסמן את כולם). אפשר למיין לפי סטטוס (קודם מה שעוד לא סימנתם, אחר כך מה שאושר, מה שנוגן, ובסוף מה שנדחה) או לפי זמן (החדש למעלה). החיפוש מוצא שיר, זמר או שם של אורח.</li>
       <li><b>"נוגן":</b> בפרטים של שיר ממתין או מאושר יש כפתור "♪ נוגן". האורחים רואים שהשיר כבר נוגן, ומי שינסה לבקש אותו שוב יקבל הודעה שהוא כבר היה.</li>
       <li><b>"הבקשות פתוחות":</b> לחיצה סוגרת בקשות חדשות, למשל בזמן החופה. האורחים עדיין יכולים לתת לב. לחיצה נוספת פותחת שוב.</li>
     </ul>
@@ -156,6 +158,6 @@
     <button type="button" class="btn primary block ok" data-close>הבנתי</button>
   </div>
 </div>
-<script type="module" src="assets/dj.js?v=8b0ad4fc"></script>
+<script type="module" src="assets/dj.js?v=703a054f"></script>
 </body>
 </html>
