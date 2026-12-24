@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=Frank+Ruhl+Libre:wght@500;700;900&family=Bellefair&family=Playpen+Sans+Hebrew:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=60c57c05">
-<link rel="stylesheet" href="assets/book.css?v=60c57c05">
+<link rel="stylesheet" href="assets/style.css?v=f9f7fe26">
+<link rel="stylesheet" href="assets/book.css?v=f9f7fe26">
 <style>
   .hero { position: relative; color: var(--ink); text-align: center; padding: calc(16px + env(safe-area-inset-top)) 16px 22px; overflow: hidden; }
   /* branches and blossoms behind the whole page, staying in place while it scrolls */
@@ -34,6 +34,7 @@
   .hero .date { position: relative; margin: 14px 0 0; font: 800 clamp(40px, 13vw, 62px)/1 'Assistant', sans-serif; color: var(--green-2); letter-spacing: .01em; }
   .hero .when { position: relative; margin: 8px 0 0; font-size: 17px; }
   .hero .when b { font-weight: 800; }
+  .hero .pre b { font-weight: 800; }
   a.hero { display: block; text-decoration: none; cursor: pointer; } /* tapping the header goes to the opening screen */
 
   .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; background: var(--band); color: var(--band-ink);
@@ -202,10 +203,10 @@
   <img class="blossom b2" src="assets/art/cloud-sprig.webp" alt="">
 </div>
 <a class="hero" href="#" title="לעמוד הראשי">
-  <p class="pre">ברוכים הבאים לחתונה של</p>
+  <p class="pre"><b>ברוכים הבאים לחתונה של</b></p>
   <h1 dir="ltr" aria-label="נועם ומוריאל">NOAM <span class="amp">&amp;</span> MORIEL</h1>
   <p class="date" dir="ltr">27.12.26</p>
-  <p class="when">ב<b>"ירוק על המים"</b> קיבוץ חולדה</p>
+  <p class="when"><b>ירוק על המים</b></p>
 </a>
 
 <nav class="navbar" aria-label="הכלים">
@@ -397,6 +398,6 @@
   </form>
 </div>
 
-<script type="module" src="assets/guest.js?v=60c57c05"></script>
+<script type="module" src="assets/guest.js?v=f9f7fe26"></script>
 </body>
 </html>

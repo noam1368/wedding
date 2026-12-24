@@ -1,8 +1,8 @@
 // The blessing book on the guest page: everyone reads everyone's blessings, page by page,
 // and writes theirs in a free place. Two places on each page. Photos and videos are kept in Drive.
-import { mountVideo, setVideoKey } from './player.js?v=60c57c05';
-import { PageFlip } from './vendor/page-flip.module.js?v=60c57c05';
-import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep, readNow } from './core.js?v=60c57c05';
+import { mountVideo, setVideoKey } from './player.js?v=f9f7fe26';
+import { PageFlip } from './vendor/page-flip.module.js?v=f9f7fe26';
+import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep, readNow } from './core.js?v=f9f7fe26';
 
 const PER_PAGE = 2;
 // the shape of the book: wide (landscape, the two places side by side) or tall (portrait, one above the other)

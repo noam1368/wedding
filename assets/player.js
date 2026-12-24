@@ -95,7 +95,12 @@ export function mountVideo(host, { id, poster = '', label = 'סרטון', autopl
   v.addEventListener('ended', () => { paint(); show(); });
   v.addEventListener('volumechange', paint);
   ['timeupdate', 'durationchange', 'progress', 'loadedmetadata'].forEach(t => v.addEventListener(t, progress));
-  v.addEventListener('error', () => driveFrame(host, id, label), { once: true });
+  // Google sometimes refuses the file (for a while, to a busy network): then Drive's own player, which always works
+  let gone = false;
+  const fallback = () => { if (gone) return; gone = true; clearTimeout(slowT); driveFrame(host, id, label); };
+  v.addEventListener('error', fallback, { once: true });
+  const slowT = setTimeout(() => { if (v.readyState < 1) fallback(); }, 9000);
+  v.addEventListener('loadedmetadata', () => clearTimeout(slowT), { once: true });
 
   // the video: a tap pauses or plays; a finger moving over it shows the controls
   let down = null;
