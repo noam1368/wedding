@@ -263,3 +263,9 @@
   filter: drop-shadow(0 0 2px rgba(255, 252, 244, .95)); }
 .pgnext:active svg { transform: translateX(-3px); }
 .wide .pgnext { top: auto; bottom: -10px; left: 50%; transform: translateX(-50%); }
+
+/* a long blessing on a whole page: the text, and its polaroid at the bottom left */
+.txt.fullpola { display: flex; flex-direction: column; }
+.txt.fullpola .lines { flex: 0 1 auto; min-height: 0; overflow: hidden; }
+.txt.fullpola .pola { align-self: flex-end; float: none; margin: auto 6px 10px 0; flex: none; }
+.txt.fullpola { -webkit-mask-image: none; mask-image: none; }

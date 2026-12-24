@@ -1,8 +1,8 @@
 // The blessing book on the guest page: everyone reads everyone's blessings, page by page,
 // and writes theirs in a free place. Two places on each page. Photos and videos are kept in Drive.
-import { mountVideo, setVideoKey } from './player.js?v=f9f7fe26';
-import { PageFlip } from './vendor/page-flip.module.js?v=f9f7fe26';
-import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep, readNow } from './core.js?v=f9f7fe26';
+import { mountVideo, setVideoKey } from './player.js?v=a9ecab7c';
+import { PageFlip } from './vendor/page-flip.module.js?v=a9ecab7c';
+import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep, readNow } from './core.js?v=a9ecab7c';
 
 const PER_PAGE = 2;
 // the shape of the book: wide (landscape, the two places side by side) or tall (portrait, one above the other)
@@ -119,7 +119,7 @@ function slotHtml(s, full) {
   const own = it.g && it.g === meId();
   return '<div role="button" tabindex="0" class="slot filled' + (full ? ' full' : '') + '" data-s="' + s + '" data-open="' + esc(it.id) + '" aria-label="ברכה מאת ' + esc(it.n) + ', לקריאה">' +
     (own ? '<span class="mine">שלך</span>' : '') +
-    (it.t ? '<div class="txt">' + (it.m ? polaHtml(it, 500, false, sideFor(s)) : '') + textHtml(it, 'lines') + '</div>' : (it.m ? '<div class="txt only">' + polaHtml(it, 700, true) + '</div>' : '')) +
+    (it.t ? '<div class="txt' + (full && it.m ? ' fullpola' : '') + '">' + (it.m && !full ? polaHtml(it, 500, false, sideFor(s)) : '') + textHtml(it, 'lines') + (it.m && full ? polaHtml(it, 600, false, 'L') : '') + '</div>' : (it.m ? '<div class="txt only">' + polaHtml(it, 700, true) + '</div>' : '')) +
     '<span class="sig">— ' + esc(it.n) + '</span></div>';
 }
 
@@ -180,7 +180,7 @@ function buildFlip(total) {
     size: 'stretch',
     usePortrait: true, showCover: true, drawShadow: true, maxShadowOpacity: .55, flippingTime: 850,
     mobileScrollSupport: true, clickEventForward: true, disableFlipByClick: true, swipeDistance: 25,
-    showPageCorners: true, startPage: Math.min(cur, total - 1), autoSize: true,
+    showPageCorners: !matchMedia('(pointer: coarse)').matches, startPage: Math.min(cur, total - 1), autoSize: true,
   });
   flip.loadFromHTML(pages);
   flip.on('flip', e => {
@@ -548,7 +548,7 @@ async function send(e) {
 
 // ---- reading one blessing --------------------------------------------------------
 
-function openView(id) {
+function openView(id, play) {
   const it = data.items.find(x => x.id === id);
   if (!it) return;
   const own = it.g && it.g === meId();
@@ -572,6 +572,7 @@ function openView(id) {
   $('#bview').classList.remove('hidden');
   const c = $('#bviewBody [data-close]');
   if (c) c.focus({ preventScroll: true });
+  if (play && it.mt === 'video') { const pb = $('#bviewBody [data-play]'); if (pb) pb.click(); }
 }
 
 function closeView() {
@@ -613,7 +614,7 @@ export function initBook(h) {
     if (e.target.closest('[data-next]')) next();
     else if (e.target.closest('[data-free]')) goFree();
     else if (w) openCompose(Number(w.dataset.write));
-    else if (o) openView(o.dataset.open);
+    else if (o) openView(o.dataset.open, !!e.target.closest('.pola'));
   });
   st.addEventListener('keydown', e => { // the places on a page are not buttons (so a swipe can start on them): Enter and Space open them
     if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-write],[data-open]')) { e.preventDefault(); e.target.click(); }
