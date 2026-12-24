@@ -1,5 +1,5 @@
-import { $, esc, api, toast, every, time, keyFromHash, demoBar, normText, setupInfo } from './core.js?v=22a8e6e2';
-import { setupTour, loop } from './tour.js?v=22a8e6e2';
+import { $, esc, api, toast, every, time, keyFromHash, demoBar, normText, setupInfo } from './core.js?v=258467a0';
+import { setupTour, loop } from './tour.js?v=258467a0';
 
 const key = keyFromHash();
 setupInfo();
@@ -127,7 +127,7 @@ document.addEventListener('click', async e => {
   const f = e.target.closest('[data-f]');
   if (f) {
     const k = f.getAttribute('data-f');
-    if (k === 'all') shown = new Set(STATES);
+    if (k === 'all') shown = allShown() ? new Set() : new Set(STATES); // "הכול" when on clears everything
     else if (shown.has(k)) shown.delete(k); else shown.add(k);
     paintFilter(); render();
     return;
@@ -267,7 +267,7 @@ function tourSteps() {
     { el: firstRow, title: 'הפרטים של השיר',
       html: '<ul><li>לחיצה על השורה פותחת את השם המלא, עם כפתור העתקה.</li><li><b>"♪ נוגן"</b> כשהשיר התנגן. מי שינסה לבקש אותו שוב יקבל הודעה שהוא כבר היה.</li><li>שיר שכבר הוחלט חוזר לממתינים בגרירה נוספת לאותו צד, או מהכפתור בפרטים.</li></ul>' },
     { el: '.filterseg', title: 'מה להציג',
-      html: '<p>אפשר לסמן כל צירוף: ממתינים, אושרו, נוגנו ונדחו. לחיצה על מצב מוסיפה או מורידה אותו, ו<b>"הכול"</b> מסמן את כולם. הבחירה נשמרת במכשיר.</p>' },
+      html: '<p>אפשר לסמן כל צירוף: ממתינים, אושרו, נוגנו ונדחו. לחיצה על מצב מוסיפה או מורידה אותו, ו<b>"הכול"</b> מסמן את כולם. לחיצה נוספת על "הכול" מורידה את כל הסימונים. הבחירה נשמרת במכשיר.</p>' },
     { el: '#sortSeg', title: 'מיון',
       html: '<p><b>סטטוס:</b> קודם מה שמחכה לך, אחר כך מה שאושר, מה שנוגן ומה שנדחה.<br><b>זמן:</b> החדש למעלה.</p>' },
     { el: '#q', title: 'חיפוש', html: '<p>מוצא שיר, זמר או שם של אורח.</p>' },
