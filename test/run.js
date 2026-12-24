@@ -446,6 +446,23 @@ test('photographer: batch printed, full file in chunks, thumbnails from Drive', 
   w.err({ action: 'phSet', key, ids: ['nope'], status: 'printed' }, 'no_magnet');
 });
 
+test('feedback: with or without signing up, kept in its own sheet, not cleared by the reset', () => {
+  const w = world();
+  const r = w.ok({ action: 'register', name: 'דנה', phone: '0530000009' });
+  w.ok({ action: 'feedback', guestId: r.guestId, token: r.token, kind: 'bug', text: 'הכפתור לא נלחץ', page: 'book', ua: 'test' });
+  w.ok({ action: 'feedback', kind: 'idea', text: 'אפשר גם קריוקי?', name: 'יוסי' });
+  w.err({ action: 'feedback', kind: 'idea', text: '   ' }, 'bad_input');
+  const fb = () => vm.runInContext("rows('feedback')", w.ctx);
+  const rows = fb();
+  assert.strictEqual(rows.length, 2);
+  assert.deepStrictEqual([rows[0].name, rows[0].kind, rows[0].text, rows[0].page], ['דנה', 'באג', 'הכפתור לא נלחץ', 'book']);
+  assert.deepStrictEqual([rows[1].name, rows[1].kind, rows[1].guestId], ['יוסי', 'רעיון', '']);
+  for (let i = 0; i < 9; i++) w.ok({ action: 'feedback', guestId: r.guestId, token: r.token, text: 'עוד ' + i });
+  w.err({ action: 'feedback', guestId: r.guestId, token: r.token, text: 'יותר מדי' }, 'too_many');
+  vm.runInContext('clearTestData()', w.ctx);
+  assert.strictEqual(fb().length, 11);
+});
+
 test('photographer: "already downloaded" is kept on the server, once, and seen from every device', () => {
   const w = world();
   const key = w.prop('PHOTO_KEY');

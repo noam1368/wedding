@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=Frank+Ruhl+Libre:wght@500;700;900&family=Bellefair&family=Playpen+Sans+Hebrew:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=48d4b488">
-<link rel="stylesheet" href="assets/book.css?v=48d4b488">
+<link rel="stylesheet" href="assets/style.css?v=0fb9171e">
+<link rel="stylesheet" href="assets/book.css?v=0fb9171e">
 <style>
   .hero { position: relative; color: var(--ink); text-align: center; padding: calc(16px + env(safe-area-inset-top)) 16px 22px; overflow: hidden; }
   /* branches and blossoms behind the whole page, staying in place while it scrolls */
@@ -23,7 +23,7 @@
   @media (max-width: 700px) {
     .bgdeco .b1 { width: 128px; }
     .hero { padding-top: calc(52px + env(safe-area-inset-top)); }
-    .wifi { padding-bottom: 40vw !important; } /* the end of the page shows the cloud, under the text */
+    body[data-view=home] .sitefoot { padding-bottom: 40vw; } /* the end of the page shows the cloud, under the text */
   }
   body:not([data-view=home]) .bgdeco { opacity: .55; }
   .hero, main, .demobar { position: relative; z-index: 1; }
@@ -112,6 +112,15 @@
   #magPreview img { width: 100%; max-height: 60vh; object-fit: contain; border-radius: 12px; background: var(--soft); }
   .sheet.mini { align-items: center; padding: 16px; }
   .sheet.mini > .panel { border-radius: 20px; padding: 16px 14px 14px; max-width: 420px; }
+  .sitefoot { position: relative; z-index: 1; text-align: center; max-width: 560px; margin: 8px auto 0; padding: 14px 18px calc(76px + env(safe-area-inset-bottom));
+    font-size: 13.5px; line-height: 1.6; color: var(--muted); border-top: 1px solid var(--line); }
+  .sitefoot p { margin: 0; }
+  .sitefoot .linkbtn { border: 0; background: none; padding: 4px 2px; font: inherit; font-weight: 700; color: var(--green); text-decoration: underline; cursor: pointer; }
+  .fbkind { display: flex; gap: 8px; margin-bottom: 10px; }
+  .fbkind button { flex: 1; min-height: 44px; border-radius: 12px; border: 2px solid var(--line); background: transparent; font-weight: 700; cursor: pointer; }
+  .fbkind button[aria-pressed=true] { border-color: var(--green); background: var(--soft); color: var(--green); }
+  #fbText { width: 100%; min-height: 110px; resize: vertical; margin-bottom: 8px; }
+  #fbName { width: 100%; margin-bottom: 10px; }
   .regtitle { margin: 0 0 12px; font-size: 17px; font-weight: 400; line-height: 1.35; text-align: center; }
   .regrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
   .regrow input { width: 100%; }
@@ -326,6 +335,10 @@
     </div>
   </section>
 </main>
+<footer class="sitefoot">
+  <p>המערכת הזאת נבנתה במיוחד לחתונה שלנו והיא עדיין ניסיונית, אז אולי תיתקלו פה ושם בבאג קטן.
+  מצאתם משהו? יש לכם רעיון לשיפור? <button type="button" class="linkbtn" id="fbOpen">ספרו לנו</button>, אנחנו רוצים לשמוע.</p>
+</footer>
 
 <div id="bless" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="blessTitle">
   <form class="panel blesspanel" id="blessForm" autocomplete="off">
@@ -378,6 +391,22 @@
   </div>
 </div>
 
+<div id="fb" class="sheet mini hidden" role="dialog" aria-modal="true" aria-labelledby="fbTitle">
+  <form class="panel" id="fbForm">
+    <p id="fbTitle" class="regtitle"><b>ספרו לנו 💬</b></p>
+    <div class="fbkind" role="group" aria-label="על מה?">
+      <button type="button" data-kind="bug" aria-pressed="true">משהו לא עבד</button>
+      <button type="button" data-kind="idea" aria-pressed="false">יש לי רעיון</button>
+    </div>
+    <textarea id="fbText" maxlength="1500" aria-label="מה תרצו לספר לנו?" placeholder="מה קרה, ואיפה בדף?"></textarea>
+    <input id="fbName" type="text" maxlength="40" autocomplete="name" placeholder="השם שלכם (לא חובה)" aria-label="השם שלכם, לא חובה">
+    <div class="btnrow">
+      <button type="button" class="btn small" id="fbCancel">ביטול</button>
+      <button class="btn primary small" id="fbGo">שליחה</button>
+    </div>
+  </form>
+</div>
+
 <div id="galView" class="galview hidden" role="dialog" aria-modal="true" aria-label="תמונה מהגלריה">
   <button type="button" class="gclose" id="galClose" aria-label="סגירה">✕</button>
   <button type="button" class="gnav gprev" id="galPrev" aria-label="הקודמת">‹</button>
@@ -400,6 +429,6 @@
   </form>
 </div>
 
-<script type="module" src="assets/guest.js?v=48d4b488"></script>
+<script type="module" src="assets/guest.js?v=0fb9171e"></script>
 </body>
 </html>

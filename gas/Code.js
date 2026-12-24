@@ -9,7 +9,7 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-24.9';
+const VERSION = '2026-12-24.10';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
@@ -66,6 +66,10 @@ const TABLES = {
     cols: [['id', 'מזהה'], ['slot', 'מקום בספר'], ['guestId', 'אורח (מזהה)'], ['guestName', 'אורח'], ['signature', 'חתימה'],
       ['text', 'ברכה'], ['font', 'פונט'], ['fileId', 'קובץ (מזהה)'], ['mediaType', 'סוג קובץ'], ['createdAt', 'זמן'], ['status', 'מצב']],
   },
+  feedback: { // אורחים מדווחים על באג או מציעים רעיון (הכפתור בתחתית הדף). האיפוס לא מוחק את הגיליון הזה.
+    sheet: 'משוב', rows: 1000,
+    cols: [['time', 'זמן'], ['guestId', 'אורח (מזהה)'], ['name', 'שם'], ['kind', 'סוג'], ['text', 'מה כתבו'], ['page', 'איפה בדף'], ['ua', 'טלפון/דפדפן']],
+  },
   log: {
     sheet: 'שגיאות', rows: 2000,
     cols: [['time', 'זמן'], ['action', 'פעולה'], ['guestId', 'אורח'], ['error', 'שגיאה']],
@@ -109,7 +113,7 @@ function respond(obj) {
 
 const ACTIONS = {
   ping, register, songs: songsList, addSong, vote, unsong, gallery,
-  startUpload, uploadChunk, finishUpload, myStatus, clientError,
+  startUpload, uploadChunk, finishUpload, myStatus, clientError, feedback,
   djList, djSet, djOpen, phList, phSet, phOpen, phFile, phGot, stats,
   book: bookList, bless, rebless, unbless,
 };
@@ -660,6 +664,24 @@ function clientError(p) {
   const f = x => clean(x, 300);
   logError('phone:' + clean(p.where, 20), g.id, [f(p.code), f(p.step), f(p.msg), 'size=' + f(p.size), 'mime=' + f(p.mime), f(p.name), f(p.ua)].join(' | '));
   return { logged: true };
+}
+
+// באג או רעיון מאורח. עובד גם בלי הרשמה (אז עם השם שכתבו, אם כתבו). עד 10 בשעה לאורח, ו-60 בשעה לכל מי שלא נרשם יחד.
+function feedback(p) {
+  let g = null;
+  if (p.guestId && p.token) { const x = guestById(p.guestId); if (x && x.token === p.token) g = x; }
+  const text = cleanText(p.text, 1500).trim();
+  if (!text) fail('bad_input', 'כתבו כמה מילים');
+  const k = 'fb_' + (g ? g.id : 'anon');
+  const n = Number(cacheGet(k)) || 0;
+  if (n >= (g ? 10 : 60)) fail('too_many', 'קיבלנו הרבה ממך בשעה האחרונה, תודה! נסו שוב קצת יותר מאוחר');
+  cachePut(k, n + 1, 3600);
+  const kind = p.kind === 'idea' ? 'רעיון' : p.kind === 'bug' ? 'באג' : 'אחר';
+  addRow('feedback', {
+    time: nowIso(), guestId: g ? g.id : '', name: g ? g.name : clean(p.name, 40), kind, text,
+    page: clean(p.page, 40), ua: clean(p.ua, 200),
+  });
+  return { ok: true };
 }
 
 function myStatus(p) {

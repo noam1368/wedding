@@ -1,9 +1,9 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
   ringHtml, setRing, sleep, DEMO, readNow, backClosesPopups, filePicker,
-} from './core.js?v=48d4b488';
-import { mountVideo, setVideoKey } from './player.js?v=48d4b488';
-import { initBook, enterBook, videoInfo } from './book.js?v=48d4b488';
+} from './core.js?v=0fb9171e';
+import { mountVideo, setVideoKey } from './player.js?v=0fb9171e';
+import { initBook, enterBook, videoInfo } from './book.js?v=0fb9171e';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לאלבום', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
@@ -269,6 +269,48 @@ function magFull() {
   box.classList.remove('hidden');
   $('#magFullOk').focus();
 }
+// ---- "ספרו לנו": a bug or an idea, from the footer -------------------------------------------
+let fbKind = 'bug';
+function openFeedback() {
+  const box = $('#fb');
+  const g = guest();
+  $('#fbName').classList.toggle('hidden', !!g);
+  setFbKind(fbKind);
+  box.classList.remove('hidden');
+  setTimeout(() => $('#fbText').focus(), 60);
+}
+function setFbKind(k) {
+  fbKind = k;
+  document.querySelectorAll('#fb [data-kind]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kind === k)));
+  $('#fbText').placeholder = k === 'idea' ? 'מה הרעיון? נשמח לשמוע' : 'מה קרה, ואיפה בדף?';
+}
+const closeFeedback = () => $('#fb').classList.add('hidden');
+$('#fbOpen').addEventListener('click', openFeedback);
+$('#fbCancel').addEventListener('click', closeFeedback);
+$('#fb').addEventListener('click', e => {
+  if (e.target.id === 'fb') closeFeedback();
+  const k = e.target.closest('[data-kind]');
+  if (k) setFbKind(k.dataset.kind);
+});
+$('#fbForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const text = $('#fbText').value.trim();
+  if (!text) { toast('כתבו לנו כמה מילים', 'err'); $('#fbText').focus(); return; }
+  const go = $('#fbGo');
+  go.disabled = true; go.textContent = 'שולחים…';
+  try {
+    await api('feedback', { ...creds(), kind: fbKind, text, name: $('#fbName').value.trim(),
+      page: document.body.dataset.view || '', ua: navigator.userAgent.slice(0, 200) });
+    $('#fbText').value = '';
+    closeFeedback();
+    toast(fbKind === 'idea' ? 'תודה על הרעיון! ❤️' : 'תודה שסיפרתם לנו! נבדוק את זה ❤️');
+  } catch (err) {
+    toast(err.message || 'לא הצלחנו לשלוח, נסו שוב בעוד רגע', 'err');
+  } finally {
+    go.disabled = false; go.textContent = 'שליחה';
+  }
+});
+
 $('#pickMagBtn').addEventListener('click', () => {
   if (!needGuest(() => toast('עכשיו אפשר לבחור תמונה'))) return;
   if (magWaiting >= magMax) { magFull(); loadMagnets(); return; }
