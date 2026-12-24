@@ -1,5 +1,5 @@
-import { $, esc, api, toast, every, time, keyFromHash, demoBar, DEMO, store, sleep, setupInfo } from './core.js?v=67245c77';
-import { setupTour, loop } from './tour.js?v=67245c77';
+import { $, esc, api, toast, every, time, keyFromHash, demoBar, DEMO, store, sleep, setupInfo, normText } from './core.js?v=b3b22780';
+import { setupTour, loop } from './tour.js?v=b3b22780';
 
 const key = keyFromHash();
 setupInfo();
@@ -16,6 +16,10 @@ let sound = false;
 let audio = null;
 let dir = null;                // folder chosen on this computer (Chrome / Edge)
 // magnet id -> when it was downloaded ('' = on this computer, not yet confirmed by the server)
+let query = '';                // the name search
+const matches = m => !query || normText(m.name).includes(query);
+// the queue as shown: the cards that match the search, each with its real place in the queue
+const visible = () => (data ? data.queue.filter(matches) : []);
 const got = new Map((store.get('downloaded', []) || []).map(x => (Array.isArray(x) ? x : [x, ''])));
 
 if (!key) {
@@ -69,11 +73,14 @@ function card(m, i) {
 function render() {
   if (!data) return;
   const q = data.queue;
-  $('#queue').innerHTML = q.length ? q.map(card).join('') : '<p class="empty">אין תמונות בתור כרגע.</p>';
+  const shown = q.map((m, i) => [m, i]).filter(([m]) => matches(m));
+  $('#queue').innerHTML = shown.length ? shown.map(([m, i]) => card(m, i)).join('')
+    : '<p class="empty">' + (q.length ? 'אין בתור תמונה של "' + esc($('#q').value.trim()) + '".' : 'אין תמונות בתור כרגע.') + '</p>';
+  $('#qInfo').textContent = query ? shown.length + ' מתוך ' + q.length + ' בתור' : '';
   $('#count').textContent = q.length + ' בתור · ' + data.printed.length + (data.printed.length === 40 ? '+' : '') + ' הודפסו';
   document.title = (q.length ? '(' + q.length + ') ' : '') + 'תור מגנטים';
   $('#printedTitle').textContent = 'הודפסו לאחרונה (' + data.printed.length + ')';
-  $('#printed').innerHTML = data.printed.map(m => {
+  $('#printed').innerHTML = data.printed.filter(matches).map(m => {
     const t = thumbs.get(m.id);
     return '<div class="prow">' + (t ? '<img class="thumb" alt="" src="' + t + '">' : '<span class="thumb"></span>') +
       '<div class="mid"><b>' + esc(m.name) + '</b> <span class="muted small">הודפס ב-' + time(m.printedAt) + '</span></div>' +
@@ -96,8 +103,8 @@ function renderBar() {
   $('#printBtn').textContent = n ? 'סימון ' + n + ' כמודפסות' : 'סימון המסומנות כמודפסות';
   $('#dlBtn').disabled = !n || busy;
   $('#printBtn').disabled = !n || busy;
-  $('#allBtn').disabled = busy || !data || !data.queue.length;
-  const fresh = data ? data.queue.filter(m => !got.has(m.id)).length : 0;
+  $('#allBtn').disabled = busy || !visible().length;
+  const fresh = visible().filter(m => !got.has(m.id)).length;
   $('#newBtn').textContent = fresh ? 'סימון ' + fresh + ' שעוד לא ירדו' : 'הכול כבר ירד ✓';
   $('#newBtn').disabled = busy || !fresh;
   $('#noneBtn').disabled = busy || !n;
@@ -117,7 +124,7 @@ function renderFolder() {
 
 function toggle(id, shift) {
   if (!data) return;
-  const ids = data.queue.map(m => m.id);
+  const ids = visible().map(m => m.id);
   const i = ids.indexOf(id);
   if (i < 0) return;
   const want = !selected.has(id);
@@ -156,13 +163,19 @@ document.addEventListener('keydown', e => {
   }
 });
 
-$('#allBtn').addEventListener('click', () => { if (data) { data.queue.forEach(m => selected.add(m.id)); render(); } });
+$('#allBtn').addEventListener('click', () => { if (data) { visible().forEach(m => selected.add(m.id)); render(); } });
+$('#q').addEventListener('input', () => {
+  query = normText($('#q').value);
+  // what the search hides is also unselected, so a download or "printed" never touches a card that is not on the screen
+  if (data) data.queue.forEach(m => { if (!matches(m)) selected.delete(m.id); });
+  render();
+});
 $('#noneBtn').addEventListener('click', () => { selected.clear(); anchor = null; render(); });
 $('#dlBtn').addEventListener('click', () => { if (data) askThenDownload(data.queue.filter(m => selected.has(m.id))); });
 $('#newBtn').addEventListener('click', () => {
   if (!data) return;
   selected.clear();
-  data.queue.forEach(m => { if (!got.has(m.id)) selected.add(m.id); });
+  visible().forEach(m => { if (!got.has(m.id)) selected.add(m.id); });
   render();
 });
 
@@ -352,6 +365,7 @@ function tourSteps() {
       html: '<ul><li>כל תמונה שאורח שולח מגיעה לכאן באיכות המקורית. המסך מתעדכן לבד.</li><li>המספר בעיגול הוא המקום בתור, והעיגול הירוק הוא הבאה בתור.</li><li>התור הוגן: התמונה הראשונה של כל אורח לפני השנייה של מישהו אחר.</li></ul>' },
     { el: '.bar2 .in', title: 'בחירה והורדה',
       html: '<ul><li>לחיצה על כרטיס מסמנת אותו. <kbd>Shift</kbd> עם לחיצה מסמן רצף, ו"בחירת הכל" מסמן את כל התור.</li><li><b>"הורדת המסומנות"</b> מוריד כל תמונה כקובץ נפרד באיכות המקורית. ב-Chrome בוחרים תיקייה בפעם הראשונה, ומאז הכול נשמר בה.</li><li>מה שכבר הורדת מסומן <b>"כבר ירדה ✓"</b>, בכל מכשיר שלך. <b>"סימון מה שעוד לא ירד"</b> מסמן רק את החדשות, ואם תבחר משהו שכבר ירד, המסך ישאל לפני שמוריד שוב.</li></ul>' },
+    { el: '#q', title: 'חיפוש לפי שם', html: '<p>אורח שואל מה עם המגנט שלו? כותבים כאן את השם שלו ורואים רק את התמונות שלו, ואיפה הן בתור.</p>' },
     { el: '#printBtn', title: 'אחרי ההדפסה',
       html: '<p>מסמנים את מה שהודפס ולוחצים כאן (או <b>"הודפס ✓"</b> בכרטיס עצמו). האורח מקבל בטלפון הודעה שהמגנט מוכן ושאפשר לבוא לאסוף.</p>' },
     { el: '#printedBox', title: 'טעות? אין בעיה',
