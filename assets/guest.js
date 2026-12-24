@@ -1,8 +1,8 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
-  ringHtml, setRing, sleep, DEMO,
-} from './core.js?v=9771a7b8';
-import { initBook, enterBook, videoInfo } from './book.js?v=9771a7b8';
+  ringHtml, setRing, sleep, DEMO, readNow,
+} from './core.js?v=b830da16';
+import { initBook, enterBook, videoInfo } from './book.js?v=b830da16';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לאלבום', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
@@ -274,10 +274,16 @@ $('#pickMagBtn').addEventListener('click', () => {
   if (magWaiting >= magMax) { magFull(); loadMagnets(); return; }
   $('#pickMag').click();
 });
+// Android: a picker for "image/jpeg" only opens the files app, whose photos can stop being readable after the
+// first read. The general photo picker (like in "photos for the album", which works) does not have this.
+// iPhone keeps "image/jpeg", so Safari turns HEIC into JPEG for printing.
+if (/Android/i.test(navigator.userAgent)) $('#pickMag').accept = 'image/*';
 $('#pickMag').addEventListener('change', async e => {
-  magFile = e.target.files[0] || null;
+  const picked = e.target.files[0] || null;
   e.target.value = '';
-  if (!magFile) return;
+  if (!picked) return;
+  // read the photo into memory right away, before anything else touches it
+  try { magFile = await readNow(picked, 60); } catch (err) { magFile = null; reportErr('magnet-pick', err, picked); handleErr(err); return; }
   const pv = await thumbOf(magFile, 1000, 0.85);
   $('#magImg').src = pv ? pv.url : '';
   $('#magImg').alt = pv ? 'התמונה שנבחרה' : (magFile.name || 'התמונה שנבחרה');

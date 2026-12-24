@@ -1,7 +1,7 @@
 // The blessing book on the guest page: everyone reads everyone's blessings, page by page,
 // and writes theirs in a free place. Two places on each page. Photos and videos are kept in Drive.
-import { PageFlip } from './vendor/page-flip.module.js?v=9771a7b8';
-import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep } from './core.js?v=9771a7b8';
+import { PageFlip } from './vendor/page-flip.module.js?v=b830da16';
+import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep, readNow } from './core.js?v=b830da16';
 
 const PER_PAGE = 2;
 // the shape of the book: wide (landscape, the two places side by side) or tall (portrait, one above the other)
@@ -403,6 +403,8 @@ export function videoInfo(file) {
 
 async function pickMedia(file) {
   if (!file) return;
+  // read it into memory right away: on Android a picked photo can stop being readable later
+  try { file = await readNow(file, 160); } catch (err) { hooks.handleErr(err); return; }
   const isVideo = /^video\//.test(file.type) || /\.(mov|mp4|m4v|webm|3gp)$/i.test(file.name || '');
   const maxMb = isVideo ? MAX_VIDEO_MB : MAX_IMAGE_MB;
   if (file.size > maxMb * 1048576) { toast('הקובץ גדול מדי (' + mb(file.size) + '). אפשר עד ' + maxMb + 'MB', 'err'); return; }
@@ -614,6 +616,7 @@ export function initBook(h) {
     if (d && d.dataset.f && d.dataset.f !== curFont) { curFont = fontOk(d.dataset.f); showFont(curFont); }
   });
   $('#blessSig').addEventListener('input', saveDraft);
+  if (/Android/i.test(navigator.userAgent)) $('#blessFile').accept = 'image/*,video/*'; // the general photo picker (see the magnet)
   $('#blessPick').addEventListener('click', () => $('#blessFile').click());
   $('#blessFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; pickMedia(f); });
 
