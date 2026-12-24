@@ -1,5 +1,5 @@
-import { $, esc, api, toast, every, time, keyFromHash, demoBar, DEMO, store, sleep, setupInfo, normText } from './core.js?v=39d1b78c';
-import { setupTour, loop } from './tour.js?v=39d1b78c';
+import { $, esc, api, toast, every, time, keyFromHash, demoBar, DEMO, store, sleep, setupInfo, normText } from './core.js?v=6e245ff7';
+import { setupTour, loop } from './tour.js?v=6e245ff7';
 
 const key = keyFromHash();
 setupInfo();
@@ -66,7 +66,7 @@ function card(m, i) {
     ' aria-label="סימון התמונה של ' + esc(m.name) + '"><span class="pos">' + (i + 1) + '</span></div>' +
     '<div class="mid"><b>' + esc(m.name) + '</b><span class="muted">נשלחה ב-' + time(m.at) + '</span>' +
     (got.has(m.id) ? '<span class="got">כבר ירדה ✓' + (got.get(m.id) ? ' ' + time(got.get(m.id)) : '') + '</span>' : '') + '</div>' +
-    '<div class="acts"><button type="button" class="dl" data-dl="' + esc(m.id) + '">הורדה</button>' +
+    '<div class="acts"><button type="button" class="dl' + (got.has(m.id) ? ' was' : '') + '" data-dl="' + esc(m.id) + '">הורדה' + (got.has(m.id) ? ' ✓' : '') + '</button>' +
     '<button type="button" class="done" data-set="printed" data-id="' + esc(m.id) + '">הודפס ✓</button></div></div>';
 }
 
@@ -104,9 +104,11 @@ function renderBar() {
   $('#dlBtn').disabled = !n || busy;
   $('#printBtn').disabled = !n || busy;
   $('#allBtn').disabled = busy || !visible().length;
-  const fresh = visible().filter(m => !got.has(m.id)).length;
-  $('#newBtn').textContent = fresh ? 'סימון ' + fresh + ' שעוד לא ירדו' : 'הכול כבר ירד ✓';
+  const fresh = visible().filter(m => !got.has(m.id)).length, old = visible().length - fresh;
+  $('#newBtn').textContent = fresh ? fresh + ' שעוד לא ירדו' : 'הכול כבר ירד ✓';
   $('#newBtn').disabled = busy || !fresh;
+  $('#oldBtn').textContent = old ? old + ' שכבר ירדו' : 'עוד לא ירד כלום';
+  $('#oldBtn').disabled = busy || !old;
   $('#noneBtn').disabled = busy || !n;
 }
 
@@ -172,12 +174,14 @@ $('#q').addEventListener('input', () => {
 });
 $('#noneBtn').addEventListener('click', () => { selected.clear(); anchor = null; render(); });
 $('#dlBtn').addEventListener('click', () => { if (data) askThenDownload(data.queue.filter(m => selected.has(m.id))); });
-$('#newBtn').addEventListener('click', () => {
+const pickBy = wasDownloaded => {
   if (!data) return;
   selected.clear();
-  visible().forEach(m => { if (!got.has(m.id)) selected.add(m.id); });
+  visible().forEach(m => { if (got.has(m.id) === wasDownloaded) selected.add(m.id); });
   render();
-});
+};
+$('#newBtn').addEventListener('click', () => pickBy(false));
+$('#oldBtn').addEventListener('click', () => pickBy(true));
 
 // Some of the picked ones were downloaded already: ask before downloading them again.
 function askThenDownload(list) {
@@ -238,6 +242,9 @@ async function chooseDir() {
   }
 }
 
+// Each request to the server costs about a second of its own, so a picture comes whole in one request (up to 20MB),
+// and 4 pictures download at the same time.
+const DL_PIECE = 20 * 1048576, DL_AT_ONCE = 4;
 async function fetchFile(m) {
   if (DEMO) {
     const t = thumbs.get(m.id);
@@ -251,7 +258,7 @@ async function fetchFile(m) {
   let name = m.fileName;
   let mime = 'image/jpeg';
   while (offset < total) {
-    const r = await api('phFile', { key, id: m.id, offset }, { retries: 2, timeout: 120000 });
+    const r = await api('phFile', { key, id: m.id, offset, size: DL_PIECE }, { retries: 2, timeout: 120000 });
     parts.push(await (await fetch('data:application/octet-stream;base64,' + r.data)).blob());
     total = r.total; name = r.name || name; mime = r.mime || mime;
     if (!r.size) break;
@@ -313,7 +320,7 @@ async function download(list) {
       step();
     }
   };
-  await Promise.all([worker(), worker()]);
+  await Promise.all(Array.from({ length: Math.min(DL_AT_ONCE, list.length) }, worker));
   store.set('downloaded', [...got].slice(-2000));
   // tell the server, so the mark shows on every device (and in the sheet); the local mark stays meanwhile
   if (ok.length) api('phGot', { key, ids: ok }, { retries: 3 }).then(r => { ok.forEach(id => { if (!got.get(id)) got.set(id, r.at); }); store.set('downloaded', [...got].slice(-2000)); render(); }).catch(() => {});
@@ -364,7 +371,7 @@ function tourSteps() {
     { el: () => document.querySelector('#queue .mcard') || $('#queue'), title: 'התור', demo: cardDemo,
       html: '<ul><li>כל תמונה שאורח שולח מגיעה לכאן באיכות המקורית. המסך מתעדכן לבד.</li><li>המספר בעיגול הוא המקום בתור, והעיגול הירוק הוא הבאה בתור.</li><li>התור הוגן: התמונה הראשונה של כל אורח לפני השנייה של מישהו אחר.</li></ul>' },
     { el: '.bar2 .in', title: 'בחירה והורדה',
-      html: '<ul><li>לחיצה על כרטיס מסמנת אותו. <kbd>Shift</kbd> עם לחיצה מסמן רצף, ו"בחירת הכל" מסמן את כל התור.</li><li><b>"הורדת המסומנות"</b> מוריד כל תמונה כקובץ נפרד באיכות המקורית. ב-Chrome בוחרים תיקייה בפעם הראשונה, ומאז הכול נשמר בה.</li><li>מה שכבר הורדת מסומן <b>"כבר ירדה ✓"</b>, בכל מכשיר שלך. <b>"סימון מה שעוד לא ירד"</b> מסמן רק את החדשות, ואם תבחר משהו שכבר ירד, המסך ישאל לפני שמוריד שוב.</li></ul>' },
+      html: '<ul><li>לחיצה על כרטיס מסמנת אותו. <kbd>Shift</kbd> עם לחיצה מסמן רצף, ו"בחירת הכל" מסמן את כל התור.</li><li><b>"הורדת המסומנות"</b> מוריד כל תמונה כקובץ נפרד באיכות המקורית. ב-Chrome בוחרים תיקייה בפעם הראשונה, ומאז הכול נשמר בה.</li><li>מה שכבר הורדת מסומן <b>"כבר ירדה ✓"</b>, בכל מכשיר שלך. <b>"שעוד לא ירדו"</b> מסמן רק את החדשות, <b>"שכבר ירדו"</b> את מה שירד (כדי לסמן יחד כמודפסות), ואם תבחר משהו שכבר ירד, המסך ישאל לפני שמוריד שוב.</li></ul>' },
     { el: '#q', title: 'חיפוש לפי שם', html: '<p>אורח שואל מה עם המגנט שלו? כותבים כאן את השם שלו ורואים רק את התמונות שלו, ואיפה הן בתור.</p>' },
     { el: '#printBtn', title: 'אחרי ההדפסה',
       html: '<p>מסמנים את מה שהודפס ולוחצים כאן (או <b>"הודפס ✓"</b> בכרטיס עצמו). האורח מקבל בטלפון הודעה שהמגנט מוכן ושאפשר לבוא לאסוף.</p>' },

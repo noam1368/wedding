@@ -9,7 +9,7 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-24.10';
+const VERSION = '2026-12-24.11';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
@@ -29,7 +29,8 @@ const CFG = {
   BOOK_SLOTS: 2000,       // מקומות בספר. בכל עמוד 2
   BOOK_CACHE_SEC: 10,
   CHUNK: 1572864,         // 1.5MB, כפולה של 256KB כמו ש-Drive דורש
-  DL_CHUNK: 3145728,      // הורדה לצלם: 3MB בכל בקשה
+  DL_CHUNK: 3145728,      // הורדה לצלם: 3MB בכל בקשה, אם הדף לא ביקש אחרת
+  DL_CHUNK_MAX: 20971520, // הדף יכול לבקש עד 20MB בבקשה אחת (בדרך כלל כל התמונה בבת אחת)
   THUMBS_PER_CALL: 4,     // תמונות מוקטנות שהשרת מכין בכל רענון של מסך הצלם
   LIST_CACHE_SEC: 6,
 };
@@ -840,10 +841,18 @@ function phGot(p) {
 // הקובץ המקורי בשביל הצלם, בחתיכות. ככה הוא מוריד בלי להיות מחובר ל-Google.
 function phFile(p) {
   phAuth(p);
-  const m = rows('magnets').find(x => x.id === p.id) || fail('no_magnet', 'המגנט לא נמצא');
+  // which file: from the cache when we can, so a download does not read the whole magnets sheet each time
+  const ck = 'mf_' + String(p.id).slice(0, 40);
+  let m = cacheGet(ck);
+  if (!m || !m.fileId) {
+    const r = rows('magnets').find(x => x.id === p.id) || fail('no_magnet', 'המגנט לא נמצא');
+    m = { fileId: r.fileId, fileName: r.fileName };
+    cachePut(ck, m, 21600);
+  }
   const offset = Math.max(0, Math.floor(Number(p.offset) || 0));
+  const chunk = Math.min(CFG.DL_CHUNK_MAX, Math.max(262144, Math.floor(Number(p.size) || CFG.DL_CHUNK)));
   const res = UrlFetchApp.fetch(DRIVE_URL + 'files/' + encodeURIComponent(m.fileId) + '?alt=media', {
-    headers: { Authorization: 'Bearer ' + driveToken(), Range: 'bytes=' + offset + '-' + (offset + CFG.DL_CHUNK - 1) },
+    headers: { Authorization: 'Bearer ' + driveToken(), Range: 'bytes=' + offset + '-' + (offset + chunk - 1) },
     muteHttpExceptions: true,
   });
   const code = res.getResponseCode();
@@ -855,7 +864,7 @@ function phFile(p) {
     total = Number(String(hdr(res, 'Content-Range') || '').split('/')[1]) || offset + bytes.length;
   } else {
     total = bytes.length; // Drive החזיר את כל הקובץ
-    bytes = bytes.slice(offset, offset + CFG.DL_CHUNK);
+    bytes = bytes.slice(offset, offset + chunk);
   }
   return {
     name: m.fileName, mime: MIME_BY_EXT[fileExt(m.fileName, '')] || 'application/octet-stream',

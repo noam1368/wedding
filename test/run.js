@@ -429,6 +429,10 @@ test('photographer: batch printed, full file in chunks, thumbnails from Drive', 
   assert.strictEqual(first[300], 300 % 251);
   r = w.ok({ action: 'phFile', key, id: big, offset: 3145728 });
   assert.strictEqual(r.size, 5000000 - 3145728);
+  // the page can ask for a bigger piece, so most pictures come in one request
+  const whole = w.ok({ action: 'phFile', key, id: big, offset: 0, size: 20 * 1048576 });
+  assert.strictEqual(whole.size, whole.total);
+  assert.strictEqual(w.ok({ action: 'phFile', key, id: big, offset: 0, size: 999999999 }).size, whole.total, 'capped, still whole');
   w.err({ action: 'phFile', key: 'bad', id: big }, 'auth');
   w.err({ action: 'phFile', key, id: 'nope' }, 'no_magnet');
   // thumbnails: none from Drive yet, then Drive has one

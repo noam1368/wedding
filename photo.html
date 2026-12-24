@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=39d1b78c">
+<link rel="stylesheet" href="assets/style.css?v=6e245ff7">
 <style>
   header.top { background: var(--band); color: var(--band-ink); padding: 10px 16px; }
   header.top .in { max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
@@ -29,6 +29,11 @@
   .bar2 .btn.ok { background: var(--ok); border-color: var(--ok); color: #fff; }
   .bar2 .sel { font-weight: 800; min-width: 80px; }
   .bar2 .folder { font-size: 14px; }
+  /* one button, two halves: pick what was not downloaded yet / what was (to mark those as printed together) */
+  .selgrp { display: inline-flex; }
+  .selgrp .btn { border-radius: 0; }
+  .selgrp .btn:first-child { border-start-start-radius: 999px; border-end-start-radius: 999px; }
+  .selgrp .btn:last-child { border-start-end-radius: 999px; border-end-end-radius: 999px; border-inline-start-width: 0; }
   .bar2 .prog { flex-basis: 100%; display: grid; gap: 4px; }
 
   main { max-width: 1240px; margin: 14px auto 60px; padding: 0 16px; }
@@ -47,6 +52,7 @@
   .mcard b { font-size: 19px; line-height: 1.2; }
   .mcard .mid .muted { white-space: nowrap; }
   .mcard .got { color: var(--ok); font-weight: 800; font-size: 14px; }
+  .mcard .acts .dl.was { color: var(--ok); } /* already downloaded: green, and it still downloads again */
   .mcard .acts { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .mcard .acts button { min-height: 46px; border-radius: 12px; font-weight: 800; font-size: 16px; cursor: pointer; }
   .dl { background: var(--card); border: 1.5px solid var(--line); color: var(--ink); }
@@ -83,7 +89,9 @@
 
 <div class="bar2"><div class="in">
   <button type="button" class="btn" id="allBtn">בחירת הכל</button>
-  <button type="button" class="btn" id="newBtn">סימון מה שעוד לא ירד</button>
+  <div class="selgrp" role="group" aria-label="סימון לפי מה שכבר ירד">
+    <button type="button" class="btn" id="newBtn">שעוד לא ירדו</button><button type="button" class="btn" id="oldBtn">שכבר ירדו</button>
+  </div>
   <button type="button" class="btn" id="noneBtn">ניקוי</button>
   <span class="sel" id="selCount">לא נבחרו</span>
   <button type="button" class="btn primary" id="dlBtn" disabled>הורדת המסומנות</button>
@@ -110,11 +118,11 @@
     <h3>סימון והורדה</h3>
     <ul>
       <li><b>סימון:</b> לחיצה על כרטיס מסמנת אותו. לרצף: מסמנים כרטיס אחד, ואז לוחצים על כרטיס אחר כשמחזיקים <kbd>Shift</kbd>. "בחירת הכל" מסמן את כל מה שבתור.</li>
-      <li><b>חיפוש:</b> כותבים שם (או חלק ממנו) של מי ששלח, ורואים רק את התמונות שלו, בתור וב"הודפסו לאחרונה". המספר בעיגול נשאר המקום האמיתי בתור. "בחירת הכל" ו"סימון מה שעוד לא ירד" עובדים על מה שמוצג.</li>
+      <li><b>חיפוש:</b> כותבים שם (או חלק ממנו) של מי ששלח, ורואים רק את התמונות שלו, בתור וב"הודפסו לאחרונה". המספר בעיגול נשאר המקום האמיתי בתור. "בחירת הכל", "שעוד לא ירדו" ו"שכבר ירדו" עובדים על מה שמוצג.</li>
       <li><b>"הורדת המסומנות":</b> כל תמונה יורדת כקובץ נפרד, באיכות המקורית, בלי ZIP. אפשר גם "הורדה" בכרטיס אחד.</li>
       <li><b>לאן זה יורד:</b> ב-Chrome או Edge במחשב, בהורדה הראשונה בוחרים תיקייה, ומאז הקבצים נשמרים בה. בדפדפן אחר הם יורדים לתיקיית ההורדות, ובפעם הראשונה צריך לאשר הורדה של כמה קבצים.</li>
       <li><b>"כבר ירדה ✓"</b> מסמן תמונה שכבר הורדת, עם השעה. הסימון נשמר בשרת, כך שרואים אותו בכל מכשיר שלך. שם הקובץ מתחיל בתאריך ובשעה וכולל את שם האורח.</li>
-      <li><b>"סימון מה שעוד לא ירד":</b> מסמן רק את התמונות החדשות, כדי להוריד אותן בלחיצה אחת.</li>
+      <li><b>"שעוד לא ירדו" / "שכבר ירדו":</b> מסמן בלחיצה אחת רק את החדשות (להורדה), או רק את מה שכבר ירד (כדי לסמן אותן יחד כמודפסות). כפתור "הורדה" של תמונה שכבר ירדה צבוע בירוק, ועדיין מוריד שוב.</li>
       <li>בחרת להוריד משהו שכבר ירד? המסך ישאל אם להוריד שוב, או רק את החדשות.</li>
     </ul>
     <h3>אחרי ההדפסה</h3>
@@ -139,6 +147,6 @@
     <div id="againBtns" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px"></div>
   </div>
 </div>
-<script type="module" src="assets/photo.js?v=39d1b78c"></script>
+<script type="module" src="assets/photo.js?v=6e245ff7"></script>
 </body>
 </html>
