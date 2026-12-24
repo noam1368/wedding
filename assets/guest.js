@@ -1,9 +1,9 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
   ringHtml, setRing, sleep, DEMO, readNow, backClosesPopups, filePicker,
-} from './core.js?v=258467a0';
-import { mountVideo, setVideoKey } from './player.js?v=258467a0';
-import { initBook, enterBook, videoInfo } from './book.js?v=258467a0';
+} from './core.js?v=67245c77';
+import { mountVideo, setVideoKey } from './player.js?v=67245c77';
+import { initBook, enterBook, videoInfo } from './book.js?v=67245c77';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לאלבום', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };

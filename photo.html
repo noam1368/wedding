@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=258467a0">
+<link rel="stylesheet" href="assets/style.css?v=67245c77">
 <style>
   header.top { background: var(--band); color: var(--band-ink); padding: 10px 16px; }
   header.top .in { max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
@@ -17,10 +17,11 @@
   header.top .count { font-size: 17px; font-weight: 700; }
   header.top .sp { flex: 1; }
   header.top .infobtn { min-height: 40px; padding: 0; background: transparent; border: 2px solid currentColor; }
-  header.top a, header.top button:not(.infobtn):not(.tourbtn) { min-height: 42px; display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 999px; font-weight: 800; border: 0; cursor: pointer; text-decoration: none; background: rgba(255,255,255,.14); color: inherit; }
+  header.top a, header.top button:not(:where(.infobtn, .tourbtn)) { min-height: 42px; display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 999px; font-weight: 800; border: 0; cursor: pointer; text-decoration: none; background: rgba(255,255,255,.14); color: inherit; }
   header.top .openbtn { background: var(--ok); color: #fff; }
   header.top .openbtn.closed { background: var(--no); }
-  header.top .sound[aria-pressed=true] { background: var(--gold); color: #fff; }
+  header.top .sound { transition: background .15s; }
+  header.top .sound[aria-pressed=true] { background: var(--gold); color: #fff; box-shadow: inset 0 0 0 2px rgba(255,255,255,.55); }
 
   .bar2 { position: sticky; top: 0; z-index: 9; background: var(--bg); border-bottom: 1px solid var(--line); }
   .bar2 .in { max-width: 1240px; margin: 0 auto; padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -136,6 +137,6 @@
     <div id="againBtns" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px"></div>
   </div>
 </div>
-<script type="module" src="assets/photo.js?v=258467a0"></script>
+<script type="module" src="assets/photo.js?v=67245c77"></script>
 </body>
 </html>
