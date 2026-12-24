@@ -1,7 +1,7 @@
 // The blessing book on the guest page: everyone reads everyone's blessings, page by page,
 // and writes theirs in a free place. Two places on each page. Photos and videos are kept in Drive.
-import { PageFlip } from './vendor/page-flip.module.js?v=b830da16';
-import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep, readNow } from './core.js?v=b830da16';
+import { PageFlip } from './vendor/page-flip.module.js?v=8384ea4d';
+import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep, readNow } from './core.js?v=8384ea4d';
 
 const PER_PAGE = 2;
 // the shape of the book: wide (landscape, the two places side by side) or tall (portrait, one above the other)
@@ -207,7 +207,8 @@ function turn(to, after) {
   if (!flip) render();
   if (to === cur) { if (after) after(); return; }
   if (turning) return;
-  if (reduced() || Math.abs(to - cur) > 1) {
+  // one page (the arrow, "הבא", "הקודם") always turns like a finger swipe, also on phones with fewer animations
+  if (Math.abs(to - cur) > 1) {
     // far pages: jump close, then turn one page so it still looks like a book
     const near = reduced() ? to : (to > cur ? to - 1 : to + 1);
     flip.turnToPage(near); cur = near;
