@@ -1,9 +1,9 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
   ringHtml, setRing, sleep, DEMO, readNow, backClosesPopups, filePicker,
-} from './core.js?v=bf98b394';
-import { mountVideo, setVideoKey } from './player.js?v=bf98b394';
-import { initBook, enterBook, videoInfo } from './book.js?v=bf98b394';
+} from './core.js?v=9470eee5';
+import { mountVideo, setVideoKey } from './player.js?v=9470eee5';
+import { initBook, enterBook, videoInfo } from './book.js?v=9470eee5';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לאלבום', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
@@ -59,7 +59,9 @@ function renderWho() {
   const g = guest();
   // once a guest is known there is nothing to show here (no "not you?": a guest has no reason to switch)
   $('#who').innerHTML = '';
-  void g;
+  // the personal greeting: the first word of the name from signing up, or none before signing up
+  const first = g && g.name ? String(g.name).trim().split(/\s+/)[0] : '';
+  $('#greet').innerHTML = first ? 'ברוכים הבאים <bdi>' + esc(first) + '</bdi>, איזה כיף שבאתם! 🥂' : 'ברוכים הבאים, איזה כיף שבאתם! 🥂';
 }
 
 // ---- registration -------------------------------------------------------------
