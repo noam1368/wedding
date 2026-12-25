@@ -1,9 +1,9 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
   ringHtml, setRing, sleep, DEMO, readNow, backClosesPopups, filePicker,
-} from './core.js?v=9470eee5';
-import { mountVideo, setVideoKey } from './player.js?v=9470eee5';
-import { initBook, enterBook, videoInfo } from './book.js?v=9470eee5';
+} from './core.js?v=e193e960';
+import { mountVideo, setVideoKey } from './player.js?v=e193e960';
+import { initBook, enterBook, videoInfo } from './book.js?v=e193e960';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לאלבום', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
@@ -72,7 +72,7 @@ function openReg(then) {
   const g = guest();
   $('#regName').value = g ? g.name : '';
   $('#reg').classList.remove('hidden');
-  setTimeout(() => $('#regName').focus(), 60);
+  // no automatic focus on the text box: the keyboard opens only when the guest taps it
 }
 function closeReg() { $('#reg').classList.add('hidden'); }
 // Returns true if the guest is known. If not, asks first; the guest then taps again.
@@ -279,7 +279,7 @@ function openFeedback() {
   $('#fbName').classList.toggle('hidden', !!g);
   setFbKind(fbKind);
   box.classList.remove('hidden');
-  setTimeout(() => $('#fbText').focus(), 60);
+  // no automatic focus on the text box: the keyboard opens only when the guest taps it
 }
 function setFbKind(k) {
   fbKind = k;
@@ -297,7 +297,7 @@ $('#fb').addEventListener('click', e => {
 $('#fbForm').addEventListener('submit', async e => {
   e.preventDefault();
   const text = $('#fbText').value.trim();
-  if (!text) { toast('כתבו לנו כמה מילים', 'err'); $('#fbText').focus(); return; }
+  if (!text) { toast('כתבו לנו כמה מילים', 'err'); return; }
   const go = $('#fbGo');
   go.disabled = true; go.textContent = 'שולחים…';
   try {
@@ -551,7 +551,7 @@ function renderSongs() {
   // my requests: waiting first, then the rest, newest first
   const rank = { pending: 0, approved: 1, played: 2, rejected: 3 };
   const mine = me ? songs.filter(x => x.g === me).sort((a, b) => rank[a.s] - rank[b.s] || (a.at < b.at ? 1 : -1)) : [];
-  $('#songList').innerHTML = mine.length ? mine.map(x => songHtml(x, me)).join('') : '<li class="empty">עוד לא ביקשתם שיר. מה יקפיץ אתכם לרחבה?</li>';
+  $('#songList').innerHTML = mine.length ? mine.map(x => songHtml(x, me)).join('') : '<li class="empty">עוד לא ביקשתם שיר.</li>';
   mine.forEach(x => {
     const li = $('#songList').querySelector('[data-sid="' + CSS.escape(x.id) + '"]');
     if (li && shownIds && !shownIds.has(x.id)) li.classList.add('arrive');

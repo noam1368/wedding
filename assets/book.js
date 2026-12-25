@@ -1,8 +1,8 @@
 // The blessing book on the guest page: everyone reads everyone's blessings, page by page,
 // and writes theirs in a free place. Two places on each page. Photos and videos are kept in Drive.
-import { mountVideo, setVideoKey } from './player.js?v=9470eee5';
-import { PageFlip } from './vendor/page-flip.module.js?v=9470eee5';
-import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep, readNow, filePicker } from './core.js?v=9470eee5';
+import { mountVideo, setVideoKey } from './player.js?v=e193e960';
+import { PageFlip } from './vendor/page-flip.module.js?v=e193e960';
+import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep, readNow, filePicker } from './core.js?v=e193e960';
 
 const PER_PAGE = 2;
 // the shape of the book: wide (landscape, the two places side by side) or tall (portrait, one above the other)
@@ -129,8 +129,7 @@ function coverHtml() {
     '<p class="kicker">ספר הברכות של</p>' + GOLD_NAMES +
     '<p class="foil date" dir="ltr">27 · 12 · 2026</p>' +
     '<span class="foil rule" aria-hidden="true">❦</span>' +
-    '<p class="lead">דפדפו, תתרגשו, ותשאירו לנו כמה מילים מהלב.</p>' +
-    (loaded ? '' : '<p class="sofar">טוען את הספר…</p>');
+    '<p class="lead">דפדפו, תתרגשו, ותשאירו לנו כמה מילים מהלב.</p>';
 }
 function backHtml() {
   return '<img class="art tr" src="assets/art/branch-corner.webp" alt="" aria-hidden="true">' +
@@ -152,8 +151,20 @@ function makePage(i, total) {
   el.className = pageClass(i, total);
   el.dataset.page = i;
   el.dataset.density = (i === 0 || i === total - 1) ? 'hard' : 'soft';
-  el.innerHTML = '<div class="pin">' + pageInner(i, total) + '</div>';
+  // only the pages near the open one are drawn; the others are filled when the book gets near them (fillAround).
+  // A book of 240 pages with 100 pictures was very slow to open on an older phone.
+  const near = Math.abs(i - cur) <= NEAR;
+  el.innerHTML = '<div class="pin">' + (near ? pageInner(i, total) : '') + '</div>';
+  if (near) el.dataset.filled = '1';
   return el;
+}
+const NEAR = 4;
+function fillAround(c) {
+  const total = totalPages();
+  $('#bookFlip').querySelectorAll('.page').forEach(el => {
+    const i = Number(el.dataset.page);
+    if (Math.abs(i - c) <= NEAR && !el.dataset.filled) { el.querySelector('.pin').innerHTML = pageInner(i, total); el.dataset.filled = '1'; }
+  });
 }
 
 function updateNav() {
@@ -184,7 +195,7 @@ function buildFlip(total) {
   });
   flip.loadFromHTML(pages);
   flip.on('flip', e => {
-    cur = e.data; lastFlipAt = Date.now(); updateNav();
+    cur = e.data; lastFlipAt = Date.now(); fillAround(cur); updateNav();
     const f = afterFlip; afterFlip = null; if (f) setTimeout(f, 30);
   });
   flip.on('changeState', e => { turning = e.data !== 'read'; });
@@ -196,7 +207,11 @@ function render() {
   const total = totalPages();
   cur = Math.min(cur, total - 1);
   if (!flip || flipCount !== total) buildFlip(total);
-  else $('#bookFlip').querySelectorAll('.page').forEach(el => { const i = Number(el.dataset.page); el.querySelector('.pin').innerHTML = pageInner(i, total); });
+  else $('#bookFlip').querySelectorAll('.page').forEach(el => {
+    const i = Number(el.dataset.page);
+    if (Math.abs(i - cur) <= NEAR) { el.querySelector('.pin').innerHTML = pageInner(i, total); el.dataset.filled = '1'; }
+    else if (el.dataset.filled) { el.querySelector('.pin').innerHTML = ''; delete el.dataset.filled; } // drawn again when near
+  });
   updateNav();
 }
 
@@ -217,10 +232,11 @@ function turn(to, after) {
   if (to === cur) { if (after) after(); return; }
   if (turning) return;
   // one page (the arrow, "הבא", "הקודם") always turns like a finger swipe, also on phones with fewer animations
+  fillAround(to);
   if (Math.abs(to - cur) > 1) {
     // far pages: jump close, then turn one page so it still looks like a book
     const near = reduced() ? to : (to > cur ? to - 1 : to + 1);
-    flip.turnToPage(near); cur = near;
+    fillAround(near); flip.turnToPage(near); cur = near;
     if (reduced()) { updateNav(); if (after) after(); return; }
   }
   afterFlip = after || null;
@@ -248,14 +264,17 @@ function goMine() {
 async function loadBook() {
   let r;
   try { r = await api('book', {}, { retries: 0 }); } catch (err) {
-    if (!loaded) toast(err.message, 'err');
+    if (!loaded && !fromCache) toast(err.message, 'err');
+    if (fromCache) $('#bookLoading').classList.add('hidden');
     return;
   }
   setVideoKey(r.vk);
   const before = JSON.stringify(data.items);
   setData(r);
-  const first = !loaded;
+  const first = !loaded && !fromCache;
   loaded = true;
+  $('#bookLoading').classList.add('hidden');
+  try { store.set('bookCache', r); } catch { /* a full phone: no copy, that's fine */ }
   if (first || JSON.stringify(data.items) !== before) {
     if (!turning && $('#bview').classList.contains('hidden')) render(); else updateNav();
   }
@@ -369,6 +388,11 @@ let editId = '';
 function composeMode(edit) {
   $('#blessTitle').textContent = edit ? 'עריכת הברכה שלכם' : 'ברכה לנועם ומוריאל';
   $('#blessGo').textContent = edit ? 'שמירת השינויים' : 'הוספה לספר';
+  // deleting a blessing is part of editing it: the button shows only in the edit window, and asks once more
+  const d = $('#blessDel');
+  d.classList.toggle('hidden', !edit);
+  d.disabled = false; delete d.dataset.sure; d.classList.remove('danger'); d.textContent = 'מחיקת הברכה';
+  d.dataset.del = edit ? editId : '';
 }
 function openEdit(id) {
   const it = data.items.find(x => x.id === id);
@@ -394,7 +418,7 @@ function openEdit(id) {
   countChars();
   $('#blessBar').classList.add('hidden');
   $('#bless').classList.remove('hidden');
-  setTimeout(() => ed().focus(), 80);
+  // no automatic focus: the keyboard opens only when the guest taps the text
 }
 
 function openCompose(slot) {
@@ -410,7 +434,7 @@ function openCompose(slot) {
   countChars();
   $('#blessBar').classList.add('hidden');
   $('#bless').classList.remove('hidden');
-  setTimeout(() => ed().focus(), 80);
+  // no automatic focus: the keyboard opens only when the guest taps the text
 }
 
 function closeCompose() {
@@ -484,7 +508,7 @@ async function send(e) {
   const font = v.font;
   if (text.length > data.max) { toast('הברכה ארוכה מדי (' + text.length + '/' + data.max + ')', 'err'); return; }
   const signature = $('#blessSig').value.trim() || (guest() || {}).name || '';
-  if (!text && !pending.file && !pending.fileId) { toast('כתבו ברכה או צרפו תמונה', 'err'); $('#blessText').focus(); return; }
+  if (!text && !pending.file && !pending.fileId) { toast('כתבו ברכה או צרפו תמונה', 'err'); return; }
   if (!hooks.needGuest()) return;
   sending = true;
   saveDraft();
@@ -566,7 +590,7 @@ function openView(id, play) {
   $('#bviewBody').innerHTML = media +
     (it.t ? textHtml(it, 'full') : '') +
     '<p class="vsig">— ' + esc(it.n) + '</p><p class="vwhen muted small">' + esc(time(it.at)) + ' · עמוד ' + pageOfSlot(it.s) + '</p>' +
-    '<div class="btnrow">' + (own ? '<button type="button" class="btn" data-edit="' + esc(it.id) + '">עריכה</button><button type="button" class="btn" data-del="' + esc(it.id) + '">מחיקה</button>' : '') +
+    '<div class="btnrow">' + (own ? '<button type="button" class="btn" data-edit="' + esc(it.id) + '">עריכת הברכה</button>' : '') +
     '<button type="button" class="btn primary" data-close="1">סגירה</button></div>' +
     (it.mt === 'video' ? '<p class="vnote muted small">אם הסרטון לא מתנגן, Google עוד מכין אותו. נסו שוב בעוד כמה דקות.</p>' : '');
   $('#bview').classList.remove('hidden');
@@ -595,6 +619,7 @@ async function del(btn) {
     setData(data);
     render();
     toast('הברכה נמחקה מהספר', 'ok');
+    if (editId) { editId = ''; clearMedia(); composeMode(false); $('#bless').classList.add('hidden'); }
     closeView();
   } catch (err) {
     btn.disabled = false;
@@ -653,6 +678,7 @@ export function initBook(h) {
 
   $('#blessForm').addEventListener('submit', send);
   $('#blessCancel').addEventListener('click', closeCompose);
+  $('#blessDel').addEventListener('click', e => { if (!sending) del(e.currentTarget); });
   $('#bless').addEventListener('click', e => {
     if (e.target.id === 'bless') closeCompose();
     if (e.target.closest('[data-rm]')) clearMedia();
@@ -702,7 +728,15 @@ export function initBook(h) {
 }
 
 // Called when the guest opens the book. Returns a function that stops the refreshing.
+let fromCache = false;
 export function enterBook() {
+  // the book this phone saw last time appears at once; the fresh one replaces it when it arrives
+  if (!loaded && !fromCache) {
+    const c = store.get('bookCache');
+    if (c && c.items) { setVideoKey(c.vk); setData(c); fromCache = true; }
+  }
+  $('#bookLoading').classList.toggle('hidden', loaded);
+  $('#bookLoading').textContent = fromCache ? 'מעדכן את הספר…' : 'טוען את הספר…';
   if (!flip) render();
   return every(30000, loadBook);
 }
