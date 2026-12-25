@@ -1,0 +1,30 @@
+<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>
+@font-face{font-family:'Assistant';src:url('file:///tmp/fonts/assistant/files/assistant-hebrew-600-normal.woff2') format('woff2');font-weight:600;}
+@font-face{font-family:'Assistant';src:url('file:///tmp/fonts/assistant/files/assistant-latin-600-normal.woff2') format('woff2');font-weight:600;unicode-range:U+0000-00FF,U+2000-206F;}
+@page { size: 210mm 297mm; margin: 0; }
+html,body{margin:0;width:210mm;height:297mm;font-family:Assistant;color:#9a9a9a;font-weight:600}
+.page{position:relative;width:210mm;height:297mm;overflow:hidden}
+/* fold: the bottom edge of the sign, across the whole sheet */
+.fold{position:absolute;left:0;right:0;top:218mm;border-top:0.35mm dashed #8c8c8c}
+.fold span{position:absolute;top:1.5mm;font-size:9pt;white-space:nowrap}
+.fold .r{right:8mm}.fold .l{left:8mm}
+/* the sides are white: optional trim lines, only on the flap and as small marks along the sign */
+.cut{position:absolute;width:0;border-left:0.25mm dashed #c4c4c4}
+.mark{position:absolute;width:0;height:6mm;border-left:0.25mm solid #b0b0b0}
+.howto{position:absolute;left:0;right:0;top:238mm;text-align:center;font-size:10.5pt;line-height:1.6;color:#8a8a8a}
+.howto b{color:#6f6f6f}
+.arrow{font-size:14pt}
+</style></head><body><div class="page">
+<div class="fold"><span class="r">— קו קיפול —</span><span class="l">— קו קיפול —</span></div>
+<!-- trim lines at the sign's sides (31mm from each edge), on the flap only -->
+<div class="cut" style="left:31mm;top:218mm;height:79mm"></div>
+<div class="cut" style="left:179mm;top:218mm;height:79mm"></div>
+<!-- small marks at the top for trimming the sign's sides -->
+<div class="mark" style="left:31mm;top:0;height:6mm"></div><div class="mark" style="left:179mm;top:0;height:6mm"></div>
+<div class="mark" style="left:23mm;top:8mm;width:6mm;height:0;border-left:0;border-top:0.25mm solid #b0b0b0"></div><div class="mark" style="left:181mm;top:8mm;width:6mm;height:0;border-left:0;border-top:0.25mm solid #b0b0b0"></div>
+<div class="howto">
+  <div class="arrow">↑</div>
+  <b>מקפלים אחורה לאורך הקו המקווקו</b>, והחלק הלבן הוא הבסיס שעומד על הכספת.<br>
+  אפשר גם לגזור את השוליים הלבנים בצדדים ולמעלה, לפי הסימונים האפורים (לא חובה).
+</div>
+</div></body></html>
