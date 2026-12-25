@@ -450,6 +450,25 @@ test('photographer: batch printed, full file in chunks, thumbnails from Drive', 
   w.err({ action: 'phSet', key, ids: ['nope'], status: 'printed' }, 'no_magnet');
 });
 
+test('a guest cancels a magnet only while it waits and the photographer has not downloaded it', () => {
+  const w = world();
+  const key = w.prop('PHOTO_KEY');
+  const r = w.ok({ action: 'register', name: 'דנה', phone: '0531111111' });
+  const g = { guestId: r.guestId, token: r.token };
+  const o = w.ok({ action: 'register', name: 'יוסי', phone: '0532222222' });
+  const a = directUpload(w, g, 'magnet').id, b = directUpload(w, g, 'magnet').id, c = directUpload(w, g, 'magnet').id;
+  w.err({ action: 'unmagnet', guestId: o.guestId, token: o.token, id: a }, 'not_yours');
+  assert.strictEqual(w.ok({ action: 'unmagnet', ...g, id: a }).existed, true);
+  assert.strictEqual(w.ok({ action: 'unmagnet', ...g, id: a }).existed, false, 'a double tap is fine');
+  w.ok({ action: 'phGot', key, ids: [b] });
+  let st = w.ok({ action: 'myStatus', ...g });
+  assert.deepStrictEqual(st.magnets.map(m => [m.id, m.prep]), [[b, true], [c, false]]);
+  w.err({ action: 'unmagnet', ...g, id: b }, 'in_progress');
+  w.ok({ action: 'phSet', key, id: c, status: 'printed' });
+  w.err({ action: 'unmagnet', ...g, id: c }, 'printed');
+  assert.deepStrictEqual(w.ok({ action: 'phList', key }).queue.map(m => m.id), [b]);
+});
+
 test('feedback: with or without signing up, kept in its own sheet, not cleared by the reset', () => {
   const w = world();
   const r = w.ok({ action: 'register', name: 'דנה', phone: '0530000009' });

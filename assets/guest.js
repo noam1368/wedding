@@ -1,9 +1,9 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
   ringHtml, setRing, sleep, DEMO, readNow, backClosesPopups, filePicker,
-} from './core.js?v=4c257462';
-import { mountVideo, setVideoKey } from './player.js?v=4c257462';
-import { initBook, enterBook, videoInfo } from './book.js?v=4c257462';
+} from './core.js?v=bf98b394';
+import { mountVideo, setVideoKey } from './player.js?v=bf98b394';
+import { initBook, enterBook, videoInfo } from './book.js?v=bf98b394';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לאלבום', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
@@ -380,12 +380,38 @@ $('#magSend').addEventListener('click', async () => {
   }
 });
 
+// "ביטול" asks once more ("לבטל?") before it removes the picture from the queue
+$('#magList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-unmag]');
+  if (!b || b.disabled) return;
+  if (!b.classList.contains('sure')) {
+    b.classList.add('sure'); b.textContent = 'לבטל?';
+    setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('sure'); b.textContent = 'ביטול'; } }, 4000);
+    return;
+  }
+  b.disabled = true; b.textContent = 'מבטלים…';
+  try {
+    await api('unmagnet', { ...creds(), id: b.dataset.unmag });
+    const th = store.get('magThumbs', {}); delete th[b.dataset.unmag]; store.set('magThumbs', th);
+    toast('התמונה בוטלה ויצאה מהתור. אפשר לשלוח אחרת 🙂');
+  } catch (err) {
+    toast(err.message || 'לא הצלחנו לבטל, נסו שוב', 'err');
+  }
+  loadMagnets();
+});
+
 function magHtml(m, thumbs) {
   const img = thumbs[m.id] ? '<img class="thumb" alt="" src="' + thumbs[m.id] + '">' : '<span class="thumb"><svg><use href="#i-magnet"/></svg></span>';
   let text;
+  let cancel = '';
   if (m.s === 'printed') text = '<b>מוכן! אפשר לאסוף בעמדת המגנטים</b><span class="chip ready">הודפס</span>';
-  else text = '<b>בתור להדפסה</b><span class="chip pending">ממתין</span>'; // no place number: guests don't need it
-  return '<li class="mag' + (m.s === 'printed' ? ' ready' : '') + '">' + img + '<div class="mid">' + text + '</div></li>';
+  else if (m.prep) text = '<b>שאקו הצלם כבר מכין אותה</b><span class="chip pending">בהכנה</span>';
+  else {
+    text = '<b>בתור להדפסה</b><span class="chip pending">ממתין</span>'; // no place number: guests don't need it
+    // a picture can be cancelled only until the photographer downloads it
+    cancel = '<button type="button" class="unmag" data-unmag="' + esc(m.id) + '">ביטול</button>';
+  }
+  return '<li class="mag' + (m.s === 'printed' ? ' ready' : '') + '">' + img + '<div class="mid">' + text + '</div>' + cancel + '</li>';
 }
 
 async function loadMagnets() {

@@ -9,7 +9,7 @@
  * (ההרשאות מוגדרות ב-appsscript.json).
  */
 
-const VERSION = '2026-12-24.12';
+const VERSION = '2026-12-25.1';
 
 const CFG = {
   SITE: 'https://noam1368.github.io/wedding/',
@@ -114,7 +114,7 @@ function respond(obj) {
 
 const ACTIONS = {
   ping, register, songs: songsList, addSong, vote, unsong, gallery,
-  startUpload, uploadChunk, finishUpload, myStatus, clientError, feedback,
+  startUpload, uploadChunk, finishUpload, myStatus, unmagnet, clientError, feedback,
   djList, djSet, djOpen, phList, phSet, phOpen, phFile, phGot, stats,
   book: bookList, bless, rebless, unbless,
 };
@@ -697,8 +697,25 @@ function myStatus(p) {
     magnets: mags.filter(m => m.guestId === g.id).sort(byTime).map(m => ({
       id: m.id, s: m.status, at: m.createdAt, printedAt: m.printedAt,
       pos: m.status === 'waiting' ? queue.findIndex(q => q.id === m.id) + 1 : 0,
+      prep: !!m.downloadedAt, // שאקו כבר הוריד אותה: בהכנה, ואי אפשר לבטל
     })),
   };
+}
+
+// אורח מבטל מגנט ששלח: רק כל עוד הוא בתור ושאקו עוד לא הוריד אותו. הקובץ עובר לאשפה של Drive.
+function unmagnet(p) {
+  const g = auth(p);
+  const out = locked(() => {
+    const m = rows('magnets').find(x => x.id === p.id);
+    if (!m) return { removed: true, existed: false }; // כבר בוטל (לחיצה כפולה)
+    if (m.guestId !== g.id) fail('not_yours', 'אפשר לבטל רק תמונה ששלחתם');
+    if (m.status === 'printed') fail('printed', 'המגנט כבר הודפס, מחכה לכם בעמדה 🧲');
+    if (m.downloadedAt) fail('in_progress', 'שאקו הצלם כבר מכין את המגנט הזה, אז הוא נשאר 😉');
+    clearRow('magnets', m);
+    return { removed: true, existed: true, fileId: m.fileId };
+  }, true);
+  if (out.fileId) { try { drive('patch', 'files/' + encodeURIComponent(out.fileId), { trashed: true }); } catch (e) { logError('unmagnet_trash', e); } }
+  return { removed: true, existed: out.existed };
 }
 
 // ---------------------------------------------------------------------------
