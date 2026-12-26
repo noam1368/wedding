@@ -1,8 +1,8 @@
 // The blessing book on the guest page: everyone reads everyone's blessings, page by page,
 // and writes theirs in a free place. Two places on each page. Photos and videos are kept in Drive.
-import { mountVideo, setVideoKey } from './player.js?v=45c69652';
-import { PageFlip } from './vendor/page-flip.module.js?v=45c69652';
-import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep, readNow, filePicker } from './core.js?v=45c69652';
+import { mountVideo, setVideoKey } from './player.js?v=026da9ee';
+import { PageFlip } from './vendor/page-flip.module.js?v=026da9ee';
+import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep, readNow, filePicker } from './core.js?v=026da9ee';
 
 const PER_PAGE = 2;
 // the shape of the book: wide (landscape, the two places side by side) or tall (portrait, one above the other)
@@ -649,6 +649,7 @@ export function initBook(h) {
   $('#bookPrev').addEventListener('click', prev);
   // the button is on the cover, which is drawn again now and then, so the click is caught on the book itself
   $('#bookFlip').addEventListener('click', e => { if (e.target.closest('#bookFree')) goFree(); });
+  $('#bookWrite').addEventListener('click', goFree); // the same, under the book (under "הברכה שלי")
   $('#bookMine').addEventListener('click', goMine);
   $('#bookRibbon').addEventListener('click', () => {
     if (mine().length) goMine();
