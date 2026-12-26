@@ -1,9 +1,9 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
   ringHtml, setRing, sleep, DEMO, readNow, toJpeg, backClosesPopups, filePicker,
-} from './core.js?v=2cb2c2a7';
-import { mountVideo, setVideoKey } from './player.js?v=2cb2c2a7';
-import { initBook, enterBook, videoInfo } from './book.js?v=2cb2c2a7';
+} from './core.js?v=45c69652';
+import { mountVideo, setVideoKey } from './player.js?v=45c69652';
+import { initBook, enterBook, videoInfo } from './book.js?v=45c69652';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לאלבום', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
@@ -333,7 +333,8 @@ const openMag = filePicker('pickMag', async files => {
   if (my !== magPick) return;
   magFile = f;
   const pv = await thumbOf(magFile, 1000, 0.85);
-  $('#magImg').onload = placeMagFrame;
+  $('#magImg').onload = () => { if (pv) cropStart(pv); };
+  crop = null;
   $('#magImg').src = pv ? pv.url : '';
   $('#magImg').alt = pv ? 'התמונה שנבחרה' : (magFile.name || 'התמונה שנבחרה');
   $('#magPreview').classList.remove('hidden');
@@ -343,25 +344,96 @@ const openMag = filePicker('pickMag', async files => {
 });
 $('#magCancel').addEventListener('click', resetMag);
 
-// The magnet is 7.5×10 cm: a frame of that shape on the preview (upright for an upright photo, sideways for a wide one),
-// with what is outside it a little dimmed, so guests see what may be cut.
-function placeMagFrame() {
-  const img = $('#magImg'), fr = $('#magFrame');
-  const W = img.naturalWidth, H = img.naturalHeight, bw = img.clientWidth, bh = img.clientHeight;
-  if (!W || !H || !bw || !bh) { fr.classList.add('hidden'); return; }
-  const s = Math.min(bw / W, bh / H), cw = W * s, ch = H * s; // the picture inside the box (object-fit: contain)
-  const r = W >= H ? 4 / 3 : 3 / 4;                            // width / height of the magnet, turned like the photo
-  let fw = cw, fh = cw / r;
-  if (fh > ch) { fh = ch; fw = ch * r; }
-  fr.style.cssText = 'left:' + (img.offsetLeft + (bw - fw) / 2) + 'px;top:' + (img.offsetTop + (bh - fh) / 2) + 'px;width:' + fw + 'px;height:' + fh + 'px';
-  fr.classList.remove('hidden');
-  // the dim area must stay inside the picture: clip the wrapper to it
-  $('.magwrap').style.setProperty('--clip', 'inset(' + (img.offsetTop + (bh - ch) / 2) + 'px ' + ((bw - cw) / 2) + 'px ' + ((bh - ch) / 2) + 'px ' + ((bw - cw) / 2) + 'px round 12px)');
+// ---- the magnet frame (7.5×10 cm) ---------------------------------------------------------------
+// The guest moves the photo (one finger / mouse) and zooms it (two fingers, the slider, the mouse wheel) inside a
+// frame shaped like the magnet, upright or sideways. On sending, exactly what is inside the frame is cut from the
+// full-size photo and sent as JPEG, so the photographer gets the magnet as the guest chose it.
+let crop = null; // { iw, ih, full: [w, h] of the photo, z, tx, ty }
+const stage = () => $('#magCrop');
+function cropStart(pv) {
+  const img = $('#magImg');
+  crop = { iw: img.naturalWidth, ih: img.naturalHeight, full: [pv.w, pv.h], z: 1, tx: 0, ty: 0 };
+  setWide(crop.iw > crop.ih);
 }
-addEventListener('resize', () => { if (!$('#magPreview').classList.contains('hidden')) placeMagFrame(); });
+function setWide(wide) {
+  stage().classList.toggle('wide', wide);
+  $('#magTurn').textContent = wide ? '⟲ לאורך' : '⟲ לרוחב';
+  crop.z = 1; $('#magZoom').value = 1;
+  requestAnimationFrame(() => cropLayout(true));
+}
+function cropScale() { const S = stage(); return Math.max(S.clientWidth / crop.iw, S.clientHeight / crop.ih) * crop.z; }
+function cropLayout(center) {
+  if (!crop) return;
+  const S = stage(), SW = S.clientWidth, SH = S.clientHeight, s = cropScale();
+  const dw = crop.iw * s, dh = crop.ih * s;
+  if (center) { crop.tx = (SW - dw) / 2; crop.ty = (SH - dh) / 2; }
+  crop.tx = Math.min(0, Math.max(SW - dw, crop.tx)); // the photo always covers the whole frame
+  crop.ty = Math.min(0, Math.max(SH - dh, crop.ty));
+  $('#magImg').style.transform = 'translate(' + crop.tx + 'px,' + crop.ty + 'px) scale(' + s + ')';
+}
+function zoomAt(z, cx, cy) { // keep the point (cx, cy) of the frame under the finger
+  const s0 = cropScale();
+  crop.z = Math.min(4, Math.max(1, z));
+  const s1 = cropScale();
+  crop.tx = cx - (cx - crop.tx) * s1 / s0; crop.ty = cy - (cy - crop.ty) * s1 / s0;
+  $('#magZoom').value = crop.z;
+  cropLayout(false);
+}
+{
+  const pts = new Map();
+  let last = null;
+  const local = e => { const r = stage().getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const gesture = () => {
+    const v = [...pts.values()];
+    if (v.length === 1) return { x: v[0][0], y: v[0][1], d: 0 };
+    return { x: (v[0][0] + v[1][0]) / 2, y: (v[0][1] + v[1][1]) / 2, d: Math.hypot(v[0][0] - v[1][0], v[0][1] - v[1][1]) };
+  };
+  stage().addEventListener('pointerdown', e => {
+    if (!crop || magBusy) return;
+    stage().setPointerCapture(e.pointerId); pts.set(e.pointerId, local(e)); last = gesture();
+  });
+  stage().addEventListener('pointermove', e => {
+    if (!crop || !pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, local(e));
+    const g = gesture();
+    if (last && g.d && last.d) zoomAt(crop.z * g.d / last.d, g.x, g.y);
+    if (last) { crop.tx += g.x - last.x; crop.ty += g.y - last.y; cropLayout(false); }
+    last = g;
+  });
+  const up = e => { pts.delete(e.pointerId); last = pts.size ? gesture() : null; };
+  stage().addEventListener('pointerup', up);
+  stage().addEventListener('pointercancel', up);
+  stage().addEventListener('wheel', e => {
+    if (!crop) return;
+    e.preventDefault();
+    const [x, y] = local(e);
+    zoomAt(crop.z * Math.exp(-e.deltaY / 400), x, y);
+  }, { passive: false });
+}
+$('#magZoom').addEventListener('input', () => { if (crop) zoomAt(Number($('#magZoom').value), stage().clientWidth / 2, stage().clientHeight / 2); });
+$('#magTurn').addEventListener('click', () => { if (crop && !magBusy) setWide(!stage().classList.contains('wide')); });
+addEventListener('resize', () => { if (crop && !$('#magPreview').classList.contains('hidden')) cropLayout(true); });
+
+// what is inside the frame, cut from the full-size photo (a JPEG at 95%, at most 4000 pixels on its long side)
+async function cropOut(file) {
+  if (!crop) return file;
+  const S = stage(), s = cropScale();
+  const bmp = await createImageBitmap(file);
+  const R = bmp.width / crop.iw;
+  let sx = -crop.tx / s * R, sy = -crop.ty / s * R, sw = S.clientWidth / s * R, sh = S.clientHeight / s * R;
+  sx = Math.max(0, sx); sy = Math.max(0, sy); sw = Math.min(sw, bmp.width - sx); sh = Math.min(sh, bmp.height - sy);
+  const k = Math.min(1, 4000 / Math.max(sw, sh));
+  const c = document.createElement('canvas'); c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+  c.getContext('2d').drawImage(bmp, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  bmp.close && bmp.close();
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.95));
+  if (!blob) return file;
+  return new File([blob], (file.name || 'magnet').replace(/\.[a-z0-9]+$/i, '') + '.jpg', { type: 'image/jpeg', lastModified: Date.now() });
+}
 function resetMag() {
   if (magBusy) return;
   magFile = null;
+  crop = null;
   $('#magRing').classList.add('hidden');
   $('#magPreview').classList.add('hidden');
   $('#pickMagBtn').classList.remove('hidden');
@@ -376,8 +448,11 @@ $('#magSend').addEventListener('click', async () => {
   $('#magRing').innerHTML = ringHtml(0, 'up', 'big');
   $('#magRing').classList.remove('hidden');
   try {
-    const th = await thumbOf(magFile, 320, 0.72);
-    const r = await upload(magFile, 'magnet', { thumb: th && th.url, onProgress: p => setRing($('#magRing .ring'), p) });
+    // exactly what is inside the frame; if cutting fails on this phone, the whole photo goes (the photographer can still cut it)
+    let out = magFile;
+    try { out = await cropOut(magFile); } catch (err) { reportErr('magnet-crop', err, magFile); }
+    const th = await thumbOf(out, 320, 0.72);
+    const r = await upload(out, 'magnet', { thumb: th && th.url, onProgress: p => setRing($('#magRing .ring'), p) });
     setRing($('#magRing .ring'), 1, 'done');
     await sleep(1300); // the green check, before the photo moves to the list
     const thumbs = store.get('magThumbs', {});

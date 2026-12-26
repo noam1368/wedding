@@ -1,8 +1,8 @@
 // The blessing book on the guest page: everyone reads everyone's blessings, page by page,
 // and writes theirs in a free place. Two places on each page. Photos and videos are kept in Drive.
-import { mountVideo, setVideoKey } from './player.js?v=2cb2c2a7';
-import { PageFlip } from './vendor/page-flip.module.js?v=2cb2c2a7';
-import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep, readNow, filePicker } from './core.js?v=2cb2c2a7';
+import { mountVideo, setVideoKey } from './player.js?v=45c69652';
+import { PageFlip } from './vendor/page-flip.module.js?v=45c69652';
+import { $, esc, api, guest, store, creds, upload, thumbOf, toast, every, time, DEMO, mb, ringHtml, setRing, sleep, readNow, filePicker } from './core.js?v=45c69652';
 
 const PER_PAGE = 2;
 // the shape of the book: wide (landscape, the two places side by side) or tall (portrait, one above the other)
@@ -129,7 +129,8 @@ function coverHtml() {
     '<p class="kicker">ספר הברכות של</p>' + GOLD_NAMES +
     '<p class="foil date" dir="ltr">27 · 12 · 2026</p>' +
     '<span class="foil rule" aria-hidden="true">❦</span>' +
-    '<p class="lead">דפדפו, תתרגשו, ותשאירו לנו כמה מילים מהלב.</p>';
+    '<p class="lead">דפדפו, תתרגשו, ותשאירו לנו כמה מילים מהלב.</p>' +
+    '<button type="button" id="bookFree" class="btn goldbtn coverwrite">כתבו לנו ברכה</button>';
 }
 function backHtml() {
   return '<img class="art tr" src="assets/art/branch-corner.webp" alt="" aria-hidden="true">' +
@@ -646,7 +647,8 @@ export function initBook(h) {
   });
   $('#bookNext').addEventListener('click', next);
   $('#bookPrev').addEventListener('click', prev);
-  $('#bookFree').addEventListener('click', goFree);
+  // the button is on the cover, which is drawn again now and then, so the click is caught on the book itself
+  $('#bookFlip').addEventListener('click', e => { if (e.target.closest('#bookFree')) goFree(); });
   $('#bookMine').addEventListener('click', goMine);
   $('#bookRibbon').addEventListener('click', () => {
     if (mine().length) goMine();
