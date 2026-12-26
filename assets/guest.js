@@ -1,9 +1,9 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
   ringHtml, setRing, sleep, DEMO, readNow, toJpeg, backClosesPopups, filePicker,
-} from './core.js?v=049dcfc4';
-import { mountVideo, setVideoKey } from './player.js?v=049dcfc4';
-import { initBook, enterBook, videoInfo } from './book.js?v=049dcfc4';
+} from './core.js?v=2cb2c2a7';
+import { mountVideo, setVideoKey } from './player.js?v=2cb2c2a7';
+import { initBook, enterBook, videoInfo } from './book.js?v=2cb2c2a7';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לאלבום', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
@@ -61,7 +61,7 @@ function renderWho() {
   $('#who').innerHTML = '';
   // the personal greeting: the first word of the name from signing up, or none before signing up
   const first = g && g.name ? String(g.name).trim().split(/\s+/)[0] : '';
-  $('#greet').innerHTML = first ? 'ברוכים הבאים <bdi>' + esc(first) + '</bdi>, איזה כיף שבאתם! 🥂' : 'ברוכים הבאים, איזה כיף שבאתם! 🥂';
+  $('#greet').innerHTML = (first ? '<bdi>' + esc(first) + '</bdi>, ' : '') + 'איזה כיף שאתם חלק מהסיפור שלנו! 🥂';
 }
 
 // ---- registration -------------------------------------------------------------

@@ -1,5 +1,5 @@
 import { $, esc, api, upload, useGuest, itunes, thumbOf, toast, keyFromHash, demoBar, DEMO, CONFIG, mb, mimeOf, readNow, STEP_WORDS,
-} from './core.js?v=049dcfc4';
+} from './core.js?v=2cb2c2a7';
 
 const key = keyFromHash();
 demoBar('<a href="index.html">דף האורחים</a> ·');
