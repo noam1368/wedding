@@ -332,3 +332,8 @@ body.dark .bgdeco img { opacity: .45; }
 /* a window is open (backClosesPopups): the page behind it stays still, and scrolling inside the window never spills over to it */
 html.popup-open, html.popup-open body { overflow: hidden; }
 .sheet, .sheet > .panel, .galview { overscroll-behavior: contain; }
+
+/* no zoom anywhere: a double tap never zooms (with maximum-scale=1 in each page's viewport tag),
+   and text boxes are at least 16px, so iPhone does not zoom in when one is tapped */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+input, textarea, select, [contenteditable] { font-size: max(16px, 1em); }
