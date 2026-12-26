@@ -1,5 +1,5 @@
 // Shared code for all the pages: talking to the script, demo mode, uploads, small UI helpers.
-import { CONFIG } from './config.js?v=0929e30b';
+import { CONFIG } from './config.js?v=f002d0eb';
 
 export { CONFIG };
 export const DEMO = !CONFIG.API || new URLSearchParams(location.search).has('demo');
@@ -61,8 +61,8 @@ function demoPost(p) { return JSON.parse(doPost({ postData: { contents: JSON.str
 export function demo() {
   if (!demoReady) {
     demoReady = (async () => {
-      await loadScript(ROOT + 'gas/mock.js?v=0929e30b');
-      await loadScript(ROOT + 'gas/Code.js?v=0929e30b');
+      await loadScript(ROOT + 'gas/mock.js?v=f002d0eb');
+      await loadScript(ROOT + 'gas/Code.js?v=f002d0eb');
       let saved = null;
       try { saved = JSON.parse(localStorage.getItem('w_demo_world') || 'null'); } catch { /* */ }
       // new sample content (like the blessing book): start the demo over, once
@@ -316,6 +316,16 @@ async function redraw(file) {
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.95));
   if (!blob) throw new Error('redraw');
   return new File([blob], (file.name || 'photo').replace(/\.[a-z0-9]+$/i, '') + '.jpg', { type: 'image/jpeg', lastModified: file.lastModified });
+}
+// The photographer's printing software reads JPEG only. A magnet that is not JPEG (PNG, WebP, a screenshot…)
+// is drawn again as a full-size JPEG (95%) on the phone. HEIC that this phone's browser cannot open gets a clear message.
+export async function toJpeg(file) {
+  let head = null;
+  try { head = new Uint8Array(await file.slice(0, 3).arrayBuffer()); } catch { /* read below */ }
+  if (head && head[0] === 0xFF && head[1] === 0xD8 && head[2] === 0xFF) return file; // already JPEG, whatever its name says
+  try { return await redraw(file); } catch (e) {
+    throw new ApiError('not_jpeg', 'התמונה הזאת שמורה בפורמט שהמדפסת של שאקו לא קוראת (כנראה HEIC). אפשר לפתוח אותה בגלריה, לצלם צילום מסך ולשלוח אותו, או לבחור תמונה אחרת 🙂');
+  }
 }
 export async function readNow(file, maxMb = 80, { image = false } = {}) {
   if (!file || file.size > maxMb * 1048576) return file;

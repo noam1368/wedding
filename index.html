@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=Frank+Ruhl+Libre:wght@500;700;900&family=Bellefair&family=Playpen+Sans+Hebrew:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=0929e30b">
-<link rel="stylesheet" href="assets/book.css?v=0929e30b">
+<link rel="stylesheet" href="assets/style.css?v=f002d0eb">
+<link rel="stylesheet" href="assets/book.css?v=f002d0eb">
 <style>
   .hero { position: relative; color: var(--ink); text-align: center; padding: calc(8px + env(safe-area-inset-top)) 16px 16px; overflow: hidden; }
   /* branches and blossoms behind the whole page, staying in place while it scrolls */
@@ -74,7 +74,9 @@
   .tile:active { transform: scale(.98); }
   .tile .ic { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: var(--soft); color: var(--green); margin-bottom: 8px; }
   .tile b { font-family: var(--serif); font-weight: 700; }
-  .magwrap { position: relative; }
+  .magwrap { position: relative; overflow: hidden; clip-path: var(--clip, none); border-radius: 12px; }
+  .magframe { position: absolute; border: 2px dashed rgba(255,255,255,.95); border-radius: 6px; box-shadow: 0 0 0 2000px rgba(0,0,0,.35), 0 0 0 1px rgba(0,0,0,.35) inset; pointer-events: none; }
+  .magnote { text-align: center; margin: -4px 0 0; }
   .ringover { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(255, 252, 248, .72); border-radius: 12px; }
   body.dark .ringover { background: rgba(27, 22, 19, .72); }
   #upList .item .ring { margin-inline-start: 6px; }
@@ -290,7 +292,8 @@
       <button type="button" id="pickMagBtn" class="btn primary big block"><svg><use href="#i-magnet"/></svg> בחירת תמונה</button>
       <input id="pickMag" type="file" accept="image/jpeg" class="sr" tabindex="-1" aria-hidden="true">
       <div id="magPreview" class="card stack hidden">
-        <div class="magwrap"><img id="magImg" alt="התמונה שנבחרה"><div id="magRing" class="ringover hidden"></div></div>
+        <div class="magwrap"><img id="magImg" alt="התמונה שנבחרה"><div id="magFrame" class="magframe hidden" aria-hidden="true"></div><div id="magRing" class="ringover hidden"></div></div>
+        <p class="muted small magnote">המגנט בגודל 7.5×10 ס״מ. מה שמחוץ למסגרת עלול להיחתך.</p>
         <div class="btnrow">
           <button type="button" id="magSend" class="btn primary">שליחה להדפסה</button>
           <button type="button" id="magCancel" class="btn">ביטול</button>
@@ -434,6 +437,6 @@
   </form>
 </div>
 
-<script type="module" src="assets/guest.js?v=0929e30b"></script>
+<script type="module" src="assets/guest.js?v=f002d0eb"></script>
 </body>
 </html>

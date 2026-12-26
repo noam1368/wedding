@@ -1,9 +1,9 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
-  ringHtml, setRing, sleep, DEMO, readNow, backClosesPopups, filePicker,
-} from './core.js?v=0929e30b';
-import { mountVideo, setVideoKey } from './player.js?v=0929e30b';
-import { initBook, enterBook, videoInfo } from './book.js?v=0929e30b';
+  ringHtml, setRing, sleep, DEMO, readNow, toJpeg, backClosesPopups, filePicker,
+} from './core.js?v=f002d0eb';
+import { mountVideo, setVideoKey } from './player.js?v=f002d0eb';
+import { initBook, enterBook, videoInfo } from './book.js?v=f002d0eb';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לאלבום', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
@@ -329,10 +329,11 @@ const openMag = filePicker('pickMag', async files => {
   const my = ++magPick; // a newer pick wins (some phones send the same pick twice)
   // read the photo into memory right away, before anything else touches it
   let f;
-  try { f = await readNow(picked, 60, { image: true }); } catch (err) { if (my !== magPick) return; magFile = null; reportErr('magnet-pick', err, picked); handleErr(err); return; }
+  try { f = await toJpeg(await readNow(picked, 60, { image: true })); } catch (err) { if (my !== magPick) return; magFile = null; reportErr('magnet-pick', err, picked); handleErr(err); return; }
   if (my !== magPick) return;
   magFile = f;
   const pv = await thumbOf(magFile, 1000, 0.85);
+  $('#magImg').onload = placeMagFrame;
   $('#magImg').src = pv ? pv.url : '';
   $('#magImg').alt = pv ? 'התמונה שנבחרה' : (magFile.name || 'התמונה שנבחרה');
   $('#magPreview').classList.remove('hidden');
@@ -341,6 +342,23 @@ const openMag = filePicker('pickMag', async files => {
   $('#magPreview').scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 $('#magCancel').addEventListener('click', resetMag);
+
+// The magnet is 7.5×10 cm: a frame of that shape on the preview (upright for an upright photo, sideways for a wide one),
+// with what is outside it a little dimmed, so guests see what may be cut.
+function placeMagFrame() {
+  const img = $('#magImg'), fr = $('#magFrame');
+  const W = img.naturalWidth, H = img.naturalHeight, bw = img.clientWidth, bh = img.clientHeight;
+  if (!W || !H || !bw || !bh) { fr.classList.add('hidden'); return; }
+  const s = Math.min(bw / W, bh / H), cw = W * s, ch = H * s; // the picture inside the box (object-fit: contain)
+  const r = W >= H ? 4 / 3 : 3 / 4;                            // width / height of the magnet, turned like the photo
+  let fw = cw, fh = cw / r;
+  if (fh > ch) { fh = ch; fw = ch * r; }
+  fr.style.cssText = 'left:' + (img.offsetLeft + (bw - fw) / 2) + 'px;top:' + (img.offsetTop + (bh - fh) / 2) + 'px;width:' + fw + 'px;height:' + fh + 'px';
+  fr.classList.remove('hidden');
+  // the dim area must stay inside the picture: clip the wrapper to it
+  $('.magwrap').style.setProperty('--clip', 'inset(' + (img.offsetTop + (bh - ch) / 2) + 'px ' + ((bw - cw) / 2) + 'px ' + ((bh - ch) / 2) + 'px ' + ((bw - cw) / 2) + 'px round 12px)');
+}
+addEventListener('resize', () => { if (!$('#magPreview').classList.contains('hidden')) placeMagFrame(); });
 function resetMag() {
   if (magBusy) return;
   magFile = null;
