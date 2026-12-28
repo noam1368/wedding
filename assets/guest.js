@@ -1,9 +1,9 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
   ringHtml, setRing, sleep, DEMO, readNow, toJpeg, backClosesPopups, filePicker,
-} from './core.js?v=abad1204';
-import { mountVideo, setVideoKey } from './player.js?v=abad1204';
-import { initBook, enterBook, videoInfo } from './book.js?v=abad1204';
+} from './core.js?v=b8c3a7f7';
+import { mountVideo, setVideoKey } from './player.js?v=b8c3a7f7';
+import { initBook, enterBook, videoInfo } from './book.js?v=b8c3a7f7';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לאלבום', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
@@ -171,11 +171,23 @@ function askShare() {
     $('#shareYes').focus();
   });
 }
-openPhotos = filePicker('pickPhotos', async files => {
+openPhotos = filePicker('pickPhotos', async picked => {
+  if (!picked.length) return;
+  const V = CONFIG.VIDEO;
+  // Read every file into the phone's memory right away, before anything else (even before the share question).
+  // On Android a picked file can stop being readable after a short while or after one failed read
+  // (NotReadableError / InvalidStateError, seen at the wedding); a copy in memory always stays readable.
+  const files = [];
+  for (const f of picked) {
+    const video = isVideo(f);
+    try { files.push(await readNow(f, video ? (videoFree() ? V.mbAfter : V.mb) + 5 : 80, { image: !video })); } catch (err) {
+      reportErr('couple-pick', err, f);
+      toast((f.name ? f.name + ': ' : '') + (err.message || 'לא הצלחתי לקרוא את הקובץ'), 'err');
+    }
+  }
   if (!files.length) return;
   const share = await askShare();
   if (share === null) return; // closed without choosing: nothing is sent
-  const V = CONFIG.VIDEO;
   for (const file of files) {
     const it = { file, id: 'q' + (++seq), state: 'wait', p: 0, video: isVideo(file), share };
     if (it.video) {
@@ -212,7 +224,14 @@ async function run(it) {
   renderItem(it);
   try {
     if (it.thumb === undefined) { it.thumb = await thumbOf(it.file, 260, 0.7); renderItem(it); }
-    await upload(it.file, 'couple', { share: it.share, onProgress: p => { it.p = p; renderProgress(it); } });
+    // a connection cut in the middle (weak signal) is tried again by itself, twice, before the guest sees an error
+    for (let attempt = 0; ; attempt++) {
+      try { await upload(it.file, 'couple', { share: it.share, onProgress: p => { it.p = p; renderProgress(it); } }); break; } catch (err) {
+        if (attempt >= 2 || !['upload_failed', 'net', 'timeout'].includes(err.code)) throw err;
+        it.p = 0; renderProgress(it);
+        await sleep(attempt ? 6000 : 2500);
+      }
+    }
     if (it.share) setTimeout(loadGallery, 1500);
     it.state = 'done';
     addMine(it.thumb && it.thumb.url, it.video);
