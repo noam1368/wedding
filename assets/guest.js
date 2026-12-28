@@ -1,9 +1,9 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
   ringHtml, setRing, sleep, DEMO, readNow, toJpeg, backClosesPopups, filePicker,
-} from './core.js?v=18e0673c';
-import { mountVideo, setVideoKey } from './player.js?v=18e0673c';
-import { initBook, enterBook, videoInfo } from './book.js?v=18e0673c';
+} from './core.js?v=abad1204';
+import { mountVideo, setVideoKey } from './player.js?v=abad1204';
+import { initBook, enterBook, videoInfo } from './book.js?v=abad1204';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לאלבום', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
@@ -78,6 +78,10 @@ function openReg(then) {
   regThen = then || null;
   const g = guest();
   $('#regName').value = g ? g.name : '';
+  if (CONFIG.NAME_ONLY) {
+    $('#regPhone').classList.add('hidden'); $('#regPhone').required = false;
+    $('#regTitle').textContent = 'איך קוראים לכם?';
+  }
   $('#reg').classList.remove('hidden');
   // no automatic focus on the text box: the keyboard opens only when the guest taps it
 }
@@ -93,7 +97,18 @@ $('#reg').addEventListener('click', e => { if (e.target.id === 'reg') closeReg()
 $('#regForm').addEventListener('submit', async e => {
   e.preventDefault();
   const name = $('#regName').value.trim();
-  const phone = $('#regPhone').value.trim();
+  // name only: this phone gets its own internal id instead of a number. It starts with 999, which no real phone number
+  // does, so it can never match (and rename) a guest who signed up with a real number. Kept on the phone, so the same
+  // guest stays the same guest (their blessing, what they sent).
+  let phone = $('#regPhone').value.trim();
+  if (CONFIG.NAME_ONLY) {
+    phone = store.get('deviceId', '');
+    if (!/^999\d{12}$/.test(phone)) {
+      const a = new Uint8Array(12); crypto.getRandomValues(a);
+      phone = '999' + Array.from(a, x => x % 10).join('');
+      store.set('deviceId', phone);
+    }
+  }
   if (name.length < 2) { toast('נא לכתוב שם', 'err'); return; }
   const btn = $('#regGo');
   btn.disabled = true;
