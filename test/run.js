@@ -312,7 +312,9 @@ test('upload direct: session, file in the right folder, idempotent finish', () =
   // videos for the couple: up to 200MB on the evening, a magnet must stay a photo
   const mov = w.ok({ action: 'startUpload', ...G, kind: 'couple', name: 'IMG_5.MOV', size: 150 * 1048576, mime: 'video/quicktime' });
   assert.ok(mov.fileName.endsWith('.mov'));
-  w.err({ action: 'startUpload', ...G, kind: 'couple', name: 'IMG_6.MOV', size: 250 * 1048576, mime: 'video/quicktime' }, 'bad_size');
+  // during the wedding a 250MB video is too big; from 28.12 02:00 the limit is 300MB, so it is accepted
+  if (Date.now() < Date.parse('2026-12-28T00:00:00Z')) w.err({ action: 'startUpload', ...G, kind: 'couple', name: 'IMG_6.MOV', size: 250 * 1048576, mime: 'video/quicktime' }, 'bad_size');
+  else w.ok({ action: 'startUpload', ...G, kind: 'couple', name: 'IMG_6.MOV', size: 250 * 1048576, mime: 'video/quicktime' });
   w.err({ action: 'startUpload', ...G, kind: 'magnet', name: 'IMG_7.MOV', size: 10, mime: 'video/quicktime' }, 'bad_type');
   // from the morning after: up to 300MB
   vm.runInContext("CFG.VIDEO_FREE_FROM = '2000-01-01T00:00:00Z'", w.ctx);

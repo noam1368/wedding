@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=Frank+Ruhl+Libre:wght@500;700;900&family=Bellefair&family=Playpen+Sans+Hebrew:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=026da9ee">
-<link rel="stylesheet" href="assets/book.css?v=026da9ee">
+<link rel="stylesheet" href="assets/style.css?v=18e0673c">
+<link rel="stylesheet" href="assets/book.css?v=18e0673c">
 <style>
   .hero { position: relative; color: var(--ink); text-align: center; padding: calc(8px + env(safe-area-inset-top)) 16px 16px; overflow: hidden; }
   /* branches and blossoms behind the whole page, staying in place while it scrolls */
@@ -128,6 +128,8 @@
   .mag .unmag.sure { background: var(--no, #b3261e); color: #fff; border-color: transparent; }
   .bookloading { text-align: center; margin: 0 0 6px; font-weight: 700; animation: blink 1.4s ease-in-out infinite; }
   @keyframes blink { 50% { opacity: .45; } }
+  /* after the wedding (CONFIG.AFTER): no magnets and no song requests any more */
+  body.after [data-nav=magnet], body.after [data-nav=songs], body.after .welist li:has(a[href="#magnet"]), body.after .welist li:has(a[href="#songs"]) { display: none; }
   .welcome .sign { font-weight: 800; margin-top: 2px; }
   .sitefoot { position: relative; z-index: 1; text-align: center; max-width: 560px; margin: 18px auto 0; padding: 14px 18px calc(76px + env(safe-area-inset-bottom));
     font-size: 13.5px; line-height: 1.6; color: var(--muted); border-top: 1px solid var(--line); }
@@ -253,7 +255,11 @@
     <div class="wrap">
       <div class="card welcome">
         <p class="lead" id="greet">איזה כיף שאתם חלק מהסיפור שלנו! 🥂</p>
-        <p>לחגוג איתכם את היום הזה זה חלק ממה שהופך אותו למיוחד כל כך. תודה שבאתם לשמוח איתנו, אנחנו מקווים שתיהנו מכל רגע ושתיקחו מכאן הביתה זיכרון מתוק, ומגנט אישי 😉</p>
+        <div id="welcomeAfter" class="hidden">
+          <p>אנחנו עדיין קצת מרחפים. תודה שבאתם, שרקדתם עד שהרגליים ביקשו רחמים, שחיבקתם, שצחקתם, ושהפכתם את הערב שלנו לאחד הרגעים הכי שמחים שהיו לנו אי פעם.</p>
+          <p>הערב נגמר, אבל הסיפור רק מתחיל. נשארו לכם בטלפון תמונות או סרטונים מהחתונה? משהו מצחיק מהרחבה, רגע מרגש מהחופה או סלפי עם הכלה? שלחו לנו, כי כל רגע שתפסתם הוא מתנה בשבילנו. ומי שלא הספיק לכתוב ברכה בספר, הדפים עדיין מחכים לכם.</p>
+        </div>
+        <p id="welcomeBefore">לחגוג איתכם את היום הזה זה חלק ממה שהופך אותו למיוחד כל כך. תודה שבאתם לשמוח איתנו, אנחנו מקווים שתיהנו מכל רגע ושתיקחו מכאן הביתה זיכרון מתוק, ומגנט אישי 😉</p>
         <p class="sign">אוהבים, נועם ומוריאל 🤍</p>
         <ul class="welist">
           <li><a href="#magnet"><svg aria-hidden="true"><use href="#i-magnet"/></svg><span><b>רגע קטן למזכרת</b></span></a></li>
@@ -452,6 +458,6 @@
   </form>
 </div>
 
-<script type="module" src="assets/guest.js?v=026da9ee"></script>
+<script type="module" src="assets/guest.js?v=18e0673c"></script>
 </body>
 </html>

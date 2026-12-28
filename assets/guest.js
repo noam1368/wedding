@@ -1,9 +1,9 @@
 import {
   CONFIG, $, esc, api, guest, store, creds, forgetGuest, upload, thumbOf, toast, every, itunes, normText, demoBar,
   ringHtml, setRing, sleep, DEMO, readNow, toJpeg, backClosesPopups, filePicker,
-} from './core.js?v=026da9ee';
-import { mountVideo, setVideoKey } from './player.js?v=026da9ee';
-import { initBook, enterBook, videoInfo } from './book.js?v=026da9ee';
+} from './core.js?v=18e0673c';
+import { mountVideo, setVideoKey } from './player.js?v=18e0673c';
+import { initBook, enterBook, videoInfo } from './book.js?v=18e0673c';
 
 const HEART = '<svg aria-hidden="true"><use href="#i-heart"/></svg>';
 const TITLES = { photos: 'תמונות לאלבום', magnet: 'מגנט למזכרת', songs: 'בקשת שיר', book: 'ספר הברכות' };
@@ -14,9 +14,16 @@ demoBar('<a href="dj.html#demo">מסך ה-DJ</a> · <a href="photo.html#demo">מ
 
 // ---- navigation ---------------------------------------------------------------
 
+// after the wedding: a thank-you card, and the magnets and song requests are gone (the photographer and the DJ went home)
+const AFTER = !!CONFIG.AFTER && Date.now() >= Date.parse(CONFIG.AFTER);
+if (AFTER) {
+  document.body.classList.add('after');
+  $('#welcomeAfter').classList.remove('hidden');
+  $('#welcomeBefore').classList.add('hidden');
+}
 function show() {
   let view = location.hash.replace('#', '');
-  if (!VIEWS.includes(view)) view = 'home';
+  if (!VIEWS.includes(view) || (AFTER && (view === 'magnet' || view === 'songs'))) view = 'home';
   VIEWS.forEach(v => $('#v-' + v).classList.toggle('hidden', v !== view));
   document.body.dataset.view = view;
   $('#topTitle').textContent = TITLES[view] || '';
@@ -61,7 +68,7 @@ function renderWho() {
   $('#who').innerHTML = '';
   // the personal greeting: the first word of the name from signing up, or none before signing up
   const first = g && g.name ? String(g.name).trim().split(/\s+/)[0] : '';
-  $('#greet').innerHTML = (first ? '<bdi>' + esc(first) + '</bdi>, ' : '') + 'איזה כיף שאתם חלק מהסיפור שלנו! 🥂';
+  $('#greet').innerHTML = (first ? '<bdi>' + esc(first) + '</bdi>, ' : '') + (AFTER ? 'איזה ערב עשינו ביחד! 🤍' : 'איזה כיף שאתם חלק מהסיפור שלנו! 🥂');
 }
 
 // ---- registration -------------------------------------------------------------
